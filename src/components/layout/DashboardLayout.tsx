@@ -1,17 +1,33 @@
+// components/layout/DashboardLayout.tsx
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 
-const DashboardLayout = ({ children }: any) => {
+type Props = {
+  children: React.ReactNode;
+  noPadding?: boolean;
+};
+
+const DashboardLayout = ({ children, noPadding = false }: Props) => {
   return (
-    <div className="flex">
-      <Sidebar />
+    <div className="h-screen flex flex-col overflow-hidden bg-white dark:bg-dark-bg">
+      {/* HEADER */}
+      <Header />
 
-      <div className="flex-1">
-        <Header />
+      {/* BODY */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* SIDEBAR */}
+        <Sidebar />
 
-        <div className="p-6 bg-gray-100 min-h-screen">
+        {/* MAIN CONTENT */}
+        <main
+          className={`flex-1 overflow-auto flex flex-col ${
+            noPadding
+              ? "bg-white dark:bg-dark-bg"
+              : "p-6 bg-[#edf4f6] dark:bg-dark-bg"
+          }`}
+        >
           {children}
-        </div>
+        </main>
       </div>
     </div>
   );

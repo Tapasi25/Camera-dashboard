@@ -8,11 +8,7 @@
     "types": ["vite/client"],
     "skipLibCheck": true,
     
-    /* ✅ ADD THIS */
-    "baseUrl": "./src",
-    "paths": {
-      "@/*": ["*"]
-    },
+   
 
     /* Bundler mode */
     "moduleResolution": "bundler",
