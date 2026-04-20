@@ -36,8 +36,3 @@ export const getTrips = (params?: Record<string, string>) => {
 
   return request<TripView[]>(`/trip/${qs}`);
 };
-
-// ✅ Get single trip
-export const getTripById = (id: string) => {
-  return request<TripView>(`/trip/${id}`);
-};

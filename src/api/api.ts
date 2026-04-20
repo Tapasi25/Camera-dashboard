@@ -1,7 +1,7 @@
 // src/api/api.ts
 
 // ─── Base URL  Backend server url─────────────────────────────────────────────
-export const BASE_URL = "http://172.105.36.66:6080";
+export const BASE_URL = "http://172.105.61.24:6789"; 
 
 // ─── Token Helpers ────────────────────────────────────────
 export const getToken = (): string | null => {
@@ -37,8 +37,7 @@ export async function request<T>(
   try {
     data = await res.json();
   } catch {
-    // Handles empty respo
-    // `nse (like 204 No Content)
+    // handles empty response (like 204 No Content)
     data = null;
   }
 

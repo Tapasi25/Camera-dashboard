@@ -1,6 +1,6 @@
 // src/api/auth.ts
 
-import { request, setToken } from "./api";
+import { request, setToken, clearToken } from "./api";
 
 // ─── Types ─────────────────────────────────────────────
 export interface LoginResponse {
