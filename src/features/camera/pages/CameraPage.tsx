@@ -1,33 +1,39 @@
-// features/camera/pages/CameraPage.tsx
+// src/features/camera/pages/CameraPage.tsx
 
-import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from "react-router-dom";
-import { IconChevronLeft } from "@tabler/icons-react";
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
-import DashboardLayout from "../../../components/layout/DashboardLayout";
-import TripSidebar from "../components/TripSidebar";
+import { useSearchParams } from "react-router-dom";
+
 import TripMap from "../components/TripMap";
 import InfoPanel from "../components/InfoPanel";
 import ImageViewer from "../components/ImageViewer";
-import { MAP_CENTER, MOCK_ROUTES } from "../data/mockCameraData";
 
 import type {
   MapFilters,
-  SidebarFilter,
   Trip,
   TripImage,
 } from "../types/camera.types";
 
 import { BASE_URL } from "@/api/api";
 import { getCameraTracking } from "@/api/cameraTracking";
-import { getTrips, type TripView } from "@/api/trips";
 
-// ─── NEW: typed response for the /images endpoint ───────────────────────────
-interface DeviceImageRecord {
+// ─────────────────────────────────────────────────────────────
+// Constants
+// ─────────────────────────────────────────────────────────────
+
+const IMAGE_PAGE_SIZE = 50;
+
+// ─────────────────────────────────────────────────────────────
+// /images API
+// ─────────────────────────────────────────────────────────────
+
+interface RawDeviceImage {
   id: number;
   device_id: number;
   image_name: string;
@@ -38,59 +44,40 @@ interface DeviceImageRecord {
   person: unknown;
   size: number;
   processed: boolean;
-  processed_at: string | null;
-  bounding_boxes: unknown;
 }
 
-/**
- * NEW: Fetch images from /images filtered by device QR + date range.
- * This is the correct API for getting images belonging to a specific
- * device during a specific trip window.
- */
-const getDeviceImages = async (
+const fetchDeviceImages = async (
   deviceQr: string,
   startDate: string,
   endDate: string,
-  options?: { pageSize?: number; maxPages?: number }
-): Promise<DeviceImageRecord[]> => {
-  const pageSize = options?.pageSize ?? 500;
-  const maxPages = options?.maxPages ?? 20;
-  const all: DeviceImageRecord[] = [];
+  offset: number,
+  limit: number
+): Promise<RawDeviceImage[]> => {
+  const params = new URLSearchParams({
+    device_qr: deviceQr,
+    start_date: startDate,
+    end_date: endDate,
+    offset: String(offset),
+    limit: String(limit),
+  });
 
-  for (let page = 0; page < maxPages; page += 1) {
-    const params = new URLSearchParams({
-      device_qr: deviceQr,
-      start_date: startDate,
-      end_date: endDate,
-      offset: String(page * pageSize),
-      limit: String(pageSize),
-    });
+  const res = await fetch(
+    `${BASE_URL}/images?${params}`,
+    { headers: { accept: "application/json" } }
+  );
 
-    const res = await fetch(`${BASE_URL}/images?${params}`, {
-      headers: { accept: "application/json" },
-    });
-
-    if (!res.ok) {
-      throw new Error(`/images API error: ${res.status}`);
-    }
-
-    const rows: DeviceImageRecord[] = await res.json();
-    all.push(...rows);
-
-    if (rows.length < pageSize) break;
-  }
-
-  return all;
+  if (!res.ok) throw new Error(`/images error: ${res.status}`);
+  return res.json();
 };
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────────────────────
 
 const getString = (...values: unknown[]): string => {
   for (const value of values) {
     if (typeof value === "string" && value.trim()) return value.trim();
-    if (typeof value === "number" && Number.isFinite(value)) {
-      return String(value);
-    }
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
   }
   return "";
 };
@@ -99,19 +86,12 @@ const getNumber = (...values: unknown[]): number => {
   for (const value of values) {
     if (typeof value === "number" && Number.isFinite(value)) return value;
     if (typeof value === "string" && value.trim()) {
-      const parsed = Number(value);
+      const cleaned = value.replace(/[NSEW]/gi, "").trim();
+      const parsed = Number(cleaned);
       if (Number.isFinite(parsed)) return parsed;
     }
   }
   return 0;
-};
-
-const isTruthyValue = (value: unknown): boolean => {
-  if (value === true || value === 1) return true;
-  if (typeof value === "string") {
-    return ["1", "true", "yes", "y"].includes(value.trim().toLowerCase());
-  }
-  return false;
 };
 
 const formatDateTime = (value: string): string => {
@@ -147,118 +127,36 @@ const resolveImageUrl = (value: string): string => {
   if (!value) return "";
   const clean = value.trim().replace(/\\/g, "/");
   if (/^(https?:)?\/\//i.test(clean)) return clean;
-  if (/^(data|blob):/i.test(clean)) return clean;
   if (clean.startsWith("/")) return `${BASE_URL}${clean}`;
   return `${BASE_URL}/${clean.replace(/^\.?\//, "")}`;
 };
 
-const parseCoordsFromFilename = (url: string): { lat: number; lng: number } => {
-  try {
-    const filename =
-      url
-        .split("?")[0]
-        .split("/")
-        .pop()
-        ?.replace(/\.[^.]+$/, "") ?? "";
-
-    const parts = filename.split("_");
-
-    // Filename format: XC200242_LAT_INT_LNG_INT_TIMESTAMP_N0
-    // e.g. XC200242_12_9876_77_5432_1776422949_N0
-    // Coords are zero when GPS is unavailable: XC200242_0_000000_0_000000_...
-    if (parts.length >= 5) {
-      const lat = Number(`${parts[1]}.${parts[2]}`);
-      const lng = Number(`${parts[3]}.${parts[4]}`);
-      if (
-        Number.isFinite(lat) &&
-        Number.isFinite(lng) &&
-        (lat !== 0 || lng !== 0) // don't treat 0,0 as valid GPS
-      ) {
-        return { lat, lng };
-      }
-    }
-  } catch {
-    // ignore parse errors
-  }
-  return { lat: 0, lng: 0 };
-};
-
-/**
- * Maps a raw record (trip-log shape OR /images shape) to TripImage.
- * Works for both sources because getString/getNumber try multiple field names.
- */
-const mapRecordToTripImage = (
-  item: Record<string, unknown>,
+const mapRawToTripImage = (
+  item: RawDeviceImage,
   index: number
 ): TripImage | null => {
-  const rawUrl = getString(
-    item.imageUrl,
-    item.image_url,
-    item.image_name,
-    item.image,
-    item.url,
-    item.file_url,
-    item.file_path,
-    item.path
-  );
-
-  const url = resolveImageUrl(rawUrl);
+  const url = resolveImageUrl(getString(item.image_name));
   if (!url) return null;
 
-  const timestamp = getString(
-    item.timestamp,
-    item.created_at,
-    item.createdAt,
-    item.capture_time,
-    item.captured_at,
-    item.date_time,
-    item.datetime
-  );
-
-  const filenameCoords = parseCoordsFromFilename(url);
-
-  const lat = getNumber(
-    item.latitude,
-    item.lat,
-    item.att_lat,
-    item.det_lat,
-    item.gps_lat,
-    filenameCoords.lat
-  );
-
-  const lng = getNumber(
-    item.longitude,
-    item.lng,
-    item.lang,
-    item.att_lang,
-    item.det_lang,
-    item.gps_lng,
-    item.gps_lang,
-    filenameCoords.lng
-  );
-
-  const isAi =
-    isTruthyValue(item.is_ai) ||
-    isTruthyValue(item.ai) ||
-    isTruthyValue(item.alert) ||
-    isTruthyValue(item.person) ||
-    getNumber(item.speedStatus, item.speed_status) === 1;
-
+  const timestamp = getString(item.timestamp, item.created_at);
   const { displayDate, displayTime } = formatImageDateTime(timestamp);
 
+  const isAi =
+    Boolean(item.alert) ||
+    Boolean(item.person) ||
+    item.speed_status === 1;
+
   return {
-    id: getString(item.id, item.sln, item.sln_no, index),
+    id: String(item.id ?? index),
     url,
     thumbnail: url,
     timestamp,
-    displayTime,
     displayDate,
+    displayTime,
     type: isAi ? "ai" : "live",
-    aiLabel: isAi
-      ? getString(item.ai_label, item.label, item.alert_type) || "AI Detection"
-      : undefined,
-    lat,
-    lng,
+    aiLabel: isAi ? "AI Detection" : undefined,
+    lat: 0,
+    lng: 0,
   };
 };
 
@@ -281,7 +179,10 @@ const makeEmptyTrip = (trip: {
   aiImages: 0,
 });
 
-const withImageCounts = (trip: Trip, images: TripImage[]): Trip => ({
+const withImageCounts = (
+  trip: Trip,
+  images: TripImage[]
+): Trip => ({
   ...trip,
   images,
   totalImages: images.length,
@@ -289,342 +190,396 @@ const withImageCounts = (trip: Trip, images: TripImage[]): Trip => ({
   aiImages: images.filter((img) => img.type === "ai").length,
 });
 
-// ─── Component ───────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// Component
+// ─────────────────────────────────────────────────────────────
 
 const CameraPage = () => {
-  const { routeId } = useParams<{ routeId?: string }>();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
 
-  const tripIdFromUrl = Number(searchParams.get("tripId"));
-  const cameraId = searchParams.get("cameraId") || "";
-  const initialFilter = (searchParams.get("filter") ?? "all") as SidebarFilter;
+  const cameraId      = searchParams.get("cameraId")      || "";
+  const vehicleNumber = searchParams.get("vehicleNumber") || "";
+  const tripId        = searchParams.get("tripId")        || "";
 
-  const route =
-    MOCK_ROUTES.find((item) => item.id === routeId) ?? MOCK_ROUTES[0];
-
-  const [trips, setTrips] = useState<TripView[]>([]);
-  const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
-  const [selectedVehicleId, setSelectedVehicleId] = useState("");
+  const [selectedTrip, setSelectedTrip]   = useState<Trip | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const [mapFilters, setMapFilters] = useState<MapFilters>({
+  const [loading, setLoading]             = useState(true);
+  const [error, setError]                 = useState("");
+  const [mapFilters, setMapFilters]       = useState<MapFilters>({
     running: true,
     stopped: true,
     gpsLogs: false,
     satellite: false,
   });
 
-  // ─── FIX: fetch images filtered by device QR + trip time window ───────────
-  /**
-   * Fetches images from /images API using:
-   *   - deviceQr  → correct camera/device
-   *   - startDate → trip start time
-   *   - endDate   → trip end time (or "now" for running trips)
-   *
-   * This guarantees we only show images captured by that exact device
-   * during that exact trip window — not images from other trips or devices.
-   */
-  const fetchTripImages = useCallback(
-    async (deviceQr: string, startDate: string, endDate?: string) => {
-      if (!deviceQr || !startDate) {
-        console.warn("fetchTripImages: missing deviceQr or startDate");
-        return;
+  // Image pagination
+  const [imagePage, setImagePage]             = useState(0);
+  const [totalImageCount, setTotalImageCount] = useState(0);
+  const [imageLoading, setImageLoading]       = useState(false);
+  const [imageError, setImageError]           = useState("");
+
+  // Trip window stored for pagination reuse
+  const tripWindowRef = useRef<{
+    deviceQr: string;
+    startDate: string;
+    endDate: string;
+  } | null>(null);
+
+  // ── Load one page of images ────────────────────────────────
+  const loadImagePage = useCallback(async (page: number) => {
+    const win = tripWindowRef.current;
+    if (!win) return;
+
+    setImageLoading(true);
+    setImageError("");
+
+    try {
+      const offset = page * IMAGE_PAGE_SIZE;
+
+      const raw = await fetchDeviceImages(
+        win.deviceQr,
+        win.startDate,
+        win.endDate,
+        offset,
+        IMAGE_PAGE_SIZE
+      );
+
+      console.log(`Page ${page}: ${raw.length} images`, raw[0]);
+
+      const images = raw
+        .map((item, idx) => mapRawToTripImage(item, offset + idx))
+        .filter((item): item is TripImage => Boolean(item));
+
+      setImagePage(page);
+      setActiveImageIndex(0);
+
+      // Update running total estimate
+      if (raw.length === IMAGE_PAGE_SIZE) {
+        setTotalImageCount((offset + raw.length) + 1);
+      } else {
+        setTotalImageCount(offset + raw.length);
       }
 
-      // For running trips use current time as the upper bound
-      const resolvedEndDate =
-        endDate && endDate !== "--"
-          ? endDate
-          : new Date().toISOString();
-
-      try {
-        console.log("Fetching images for device:", deviceQr, {
-          start: startDate,
-          end: resolvedEndDate,
-        });
-
-        const records = await getDeviceImages(
-          deviceQr,
-          startDate,
-          resolvedEndDate,
-          { pageSize: 500, maxPages: 20 }
-        );
-
-        console.log(`Fetched ${records.length} raw image records`);
-
-        const images = records
-          .map((item, index) =>
-            mapRecordToTripImage(item as unknown as Record<string, unknown>, index)
-          )
-          .filter((item): item is TripImage => Boolean(item));
-
-        console.log(`Mapped ${images.length} valid images`);
-
-        setActiveImageIndex(0);
-
-        setSelectedTrip((prev) => {
-          if (!prev) return prev;
-          if (!images.length) {
-            console.log("No images found for this device/trip window");
-            return prev;
-          }
-          return withImageCounts(prev, images);
-        });
-      } catch (error) {
-        console.error("Device image fetch error:", error);
-      }
-    },
-    []
-  );
-
-  // ─── Fetch all trips on mount ─────────────────────────────────────────────
-  useEffect(() => {
-    const fetchTrips = async () => {
-      try {
-        const data = await getTrips();
-        setTrips(data);
-      } catch (error) {
-        console.error("Trip API error:", error);
-      }
-    };
-    fetchTrips();
+      setSelectedTrip((prev) => {
+        if (!prev) return prev;
+        return withImageCounts(prev, images);
+      });
+    } catch (err) {
+      console.error("Image page error:", err);
+      setImageError("Failed to load images for this page");
+    } finally {
+      setImageLoading(false);
+    }
   }, []);
 
-  // ─── Build vehicle list from trips ───────────────────────────────────────
-  const vehicles = useMemo(() => {
-    const vehicleMap: Record<
-      string,
-      { id: string; label: string; trips: Trip[] }
-    > = {};
-
-    trips.forEach((trip) => {
-      const vehicleNumber = trip.vehicle?.vehicle_number;
-      if (!vehicleNumber) return;
-
-      if (!vehicleMap[vehicleNumber]) {
-        vehicleMap[vehicleNumber] = { id: vehicleNumber, label: "", trips: [] };
-      }
-
-      vehicleMap[vehicleNumber].trips.push(
-        makeEmptyTrip({
-          id: String(trip.id),
-          name: `Trip ${trip.id}`,
-          status: trip.ended_at ? "stopped" : "running",
-          startTime: trip.started_at,
-          endTime: trip.ended_at || "--",
-          device: {
-            qr: trip.device?.qr || "NA",
-            imei: trip.device?.imei || "NA",
-          },
-        })
-      );
-    });
-
-    return Object.values(vehicleMap);
-  }, [trips]);
-
-  // ─── FIX: load tracking data then fetch correctly filtered images ─────────
+  // ── Fetch tracking + first image page ─────────────────────
   useEffect(() => {
-    if (!cameraId || !tripIdFromUrl || Number.isNaN(tripIdFromUrl)) return;
-
-    const fetchTrackingData = async () => {
+    const fetchTracking = async () => {
       try {
-        const response = await getCameraTracking(cameraId, {
-          tripId: tripIdFromUrl,
-          imageLimit: 50,
-        });
+        setLoading(true);
+        setError("");
 
-        if (!response.trip) {
-          setSelectedTrip(null);
+        if (!cameraId) {
+          setError("Camera ID missing");
+          setLoading(false);
           return;
         }
 
-        const tripFromList = trips.find(
-          (trip) => String(trip.id) === String(response.trip?.tripId)
-        );
+        const response = await getCameraTracking(cameraId, {
+          tripId:        tripId ? Number(tripId) : undefined,
+          vehicleNumber: !tripId ? vehicleNumber : undefined,
+          imageLimit:    1,
+          imageOffset:   0,
+          routeLimit:    500,
+          routeOffset:   0,
+        });
 
-        // Build the trip shell (no images yet)
+        console.log("TRACKING RESPONSE:", response);
+
+        if (!response?.trip) {
+          setError("Tracking data not found");
+          setLoading(false);
+          return;
+        }
+
+        // Build trip shell
         const tripData = makeEmptyTrip({
-          id: String(response.trip.tripId),
-          name: `Trip ${response.trip.tripId}`,
-          status: response.trip.endedAt ? "stopped" : "running",
+          id:        String(response.trip.tripId),
+          name:      `Trip ${response.trip.tripId}`,
+          status:    response.trip.endedAt ? "stopped" : "running",
           startTime: response.trip.startedAt,
-          endTime: response.trip.endedAt || "--",
+          endTime:   response.trip.endedAt || "--",
           device: {
-            qr: response.cameraId,
-            imei: tripFromList?.device?.imei || "NA",
+            qr:   response.cameraId,
+            imei: "NA",
           },
         });
 
-        // Map route points
+        // Build route
         if (Array.isArray(response.route)) {
           tripData.route = response.route
             .map((point) => ({
-              lat: getNumber(point.latitude),
-              lng: getNumber(point.longitude),
-              status: (
-                point.speed > 0 ? "running" : "stopped"
-              ) as "running" | "stopped",
+              lat:       getNumber(point.latitude, point.lat),
+              lng:       getNumber(point.longitude, point.lng, point.lon),
+              status:    (point.speed > 0 ? "running" : "stopped") as "running" | "stopped",
               timestamp: point.timestamp,
-              speed: getNumber(point.speed),
-              isGps: false,
+              speed:     getNumber(point.speed),
+              isGps:     false,
             }))
-            .filter(
-              (point) =>
-                Number.isFinite(point.lat) && Number.isFinite(point.lng)
-            );
+            .filter((p) => p.lat !== 0 && p.lng !== 0);
         }
 
-        // ── FIX: use recentImages only as a placeholder until the
-        //    correctly-filtered images arrive from /images ──────────────────
-        const placeholderImages = (response.recentImages || [])
-          .map((item, index) =>
-            mapRecordToTripImage(
-              item as unknown as Record<string, unknown>,
-              index
-            )
-          )
-          .filter((item): item is TripImage => Boolean(item));
+        // Commit trip with empty images — map renders immediately
+        setSelectedTrip(withImageCounts(tripData, []));
+        setTotalImageCount(0);
 
-        // Commit trip + placeholder images immediately for fast render
-        setSelectedTrip(withImageCounts(tripData, placeholderImages));
-        setSelectedVehicleId(response.vehicleNumber);
-        setActiveImageIndex(0);
+        // Store window for pagination
+        const startDate = response.trip.startedAt;
+        const endDate   = response.trip.endedAt ?? new Date().toISOString();
+        const deviceQr  = response.cameraId;
 
-        // ── FIX: now fetch the exact images for this device + time window ──
-        // Uses cameraId (device QR) + trip start/end so only images from
-        // THIS device during THIS trip appear — not images from other trips.
-        await fetchTripImages(
-          response.cameraId,          // ← correct device filter
-          response.trip.startedAt,    // ← trip start
-          response.trip.endedAt ?? undefined  // ← trip end (undefined = running)
-        );
-      } catch (error) {
-        console.error("Tracking fetch error:", error);
+        tripWindowRef.current = { deviceQr, startDate, endDate };
+
+        // Load first page
+        await loadImagePage(0);
+      } catch (err) {
+        console.error(err);
+        setError("Failed to fetch tracking data");
+      } finally {
+        setLoading(false);
       }
     };
 
-    fetchTrackingData();
-  }, [cameraId, tripIdFromUrl, trips, fetchTripImages]);
+    fetchTracking();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraId, vehicleNumber, tripId]);
 
-  // ─── Handlers ────────────────────────────────────────────────────────────
-  const handleSelectTrip = (trip: Trip, vehicleId: string) => {
-    navigate(
-      `/track?cameraId=${trip.device.qr}&vehicleNumber=${vehicleId}&tripId=${trip.id}`
-    );
-  };
+  // ── Map center ────────────────────────────────────────────
+  const mapCenter = useMemo((): [number, number] => {
+    if (selectedTrip?.route?.length) {
+      const mid = selectedTrip.route[
+        Math.floor(selectedTrip.route.length / 2)
+      ];
+      return [mid.lat, mid.lng];
+    }
+    return [20.5937, 78.9629];
+  }, [selectedTrip]);
 
+  // ── Image click ────────────────────────────────────────────
   const handleInfoImageClick = (image: TripImage) => {
     if (!selectedTrip) return;
-    const index = selectedTrip.images.findIndex((item) => item.id === image.id);
+    const index = selectedTrip.images.findIndex((i) => i.id === image.id);
     if (index >= 0) setActiveImageIndex(index);
   };
 
-  const mapCenter = useMemo((): [number, number] => {
-    if (selectedTrip && selectedTrip.route.length > 0) {
-      const mid =
-        selectedTrip.route[Math.floor(selectedTrip.route.length / 2)];
-      return [mid.lat, mid.lng];
-    }
-    return MAP_CENTER;
-  }, [selectedTrip]);
+  // ── Pagination helpers ─────────────────────────────────────
+  const totalPages = Math.max(1, Math.ceil(totalImageCount / IMAGE_PAGE_SIZE));
+  const hasNext    = (imagePage + 1) * IMAGE_PAGE_SIZE < totalImageCount;
+  const hasPrev    = imagePage > 0;
 
-  const runningCount = trips.filter((trip) => !trip.ended_at).length;
-  const stoppedCount = trips.filter((trip) => Boolean(trip.ended_at)).length;
+  const goToPage = (page: number) => {
+    if (page < 0 || imageLoading) return;
+    loadImagePage(page);
+  };
 
-  // ─── Render ───────────────────────────────────────────────────────────────
-  return (
-    <DashboardLayout noPadding>
-      <div className="min-h-10 flex items-center px-3 sm:px-4 py-2 border-b bg-white dark:bg-dark-nav dark:border-dark-border">
-        <button
-          onClick={() => navigate("/dashboard")}
-          className="flex items-center gap-1.5 text-sm font-medium text-[#161950] dark:text-gray-200"
-        >
-          <IconChevronLeft size={18} />
-          Back to Dashboard
-        </button>
-      </div>
+  // ─────────────────────────────────────────────────────────────
+  // States
+  // ─────────────────────────────────────────────────────────────
 
-      <div className="flex flex-1 min-h-0 flex-col lg:flex-row overflow-auto lg:overflow-hidden">
-        <TripSidebar
-          routeTitle={route.title}
-          totalRunning={runningCount}
-          totalStopped={stoppedCount}
-          vehicles={vehicles}
-          initialFilter={initialFilter}
-          selectedTripId={selectedTrip?.id ?? null}
-          onSelectTrip={handleSelectTrip}
-        />
-
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-gray-50 dark:bg-dark-bg p-3 sm:p-4 gap-3 overflow-visible lg:overflow-hidden">
-          {selectedTrip && (
-            <div className="bg-white dark:bg-dark-card rounded-xl border dark:border-dark-border px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 flex-shrink-0">
-              <div className="min-w-0">
-                <h3 className="font-bold text-[#161950] dark:text-white">
-                  {selectedVehicleId} - {selectedTrip.name}
-                </h3>
-                <p className="text-xs text-gray-400 dark:text-gray-500">
-                  {formatDateTime(selectedTrip.startTime)} -{" "}
-                  {selectedTrip.endTime !== "--"
-                    ? formatDateTime(selectedTrip.endTime)
-                    : "--"}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <span
-                  className={`px-3 py-1 rounded text-xs font-semibold ${
-                    selectedTrip.status === "running"
-                      ? "bg-green-50 text-green-700"
-                      : "bg-gray-100 text-gray-400"
-                  }`}
-                >
-                  Running
-                </span>
-                <span
-                  className={`px-3 py-1 rounded text-xs font-semibold ${
-                    selectedTrip.status === "stopped"
-                      ? "bg-red-50 text-red-600"
-                      : "bg-gray-100 text-gray-400"
-                  }`}
-                >
-                  Stopped
-                </span>
-              </div>
-            </div>
-          )}
-
-          <div className="flex flex-col xl:flex-row gap-3 flex-1 min-h-0">
-            {selectedTrip ? (
-              <>
-                <TripMap
-                  route={selectedTrip.route}
-                  filters={mapFilters}
-                  onFiltersChange={setMapFilters}
-                  center={mapCenter}
-                />
-                <InfoPanel
-                  trip={selectedTrip}
-                  vehicleId={selectedVehicleId}
-                  onImageClick={handleInfoImageClick}
-                />
-              </>
-            ) : (
-              <div className="flex-1 flex items-center justify-center bg-white dark:bg-dark-card rounded-xl border border-gray-100 dark:border-dark-border text-gray-400 dark:text-gray-500 text-[13px]">
-                Select a trip from the sidebar to view details
-              </div>
-            )}
-          </div>
-
-          {selectedTrip && selectedTrip.images.length > 0 && (
-            <ImageViewer
-              images={selectedTrip.images}
-              initialIndex={activeImageIndex}
-            />
-          )}
+  if (loading) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-gray-50">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+          <p className="text-gray-500 text-sm">Loading tracking data…</p>
         </div>
       </div>
-    </DashboardLayout>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-gray-50">
+        <div className="bg-white border rounded-xl px-6 py-4 text-red-500 text-sm shadow-sm">
+          {error}
+        </div>
+      </div>
+    );
+  }
+
+  if (!selectedTrip) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-gray-500 text-sm">No tracking data found</div>
+      </div>
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // Render
+  // ─────────────────────────────────────────────────────────────
+
+  return (
+    <div className="h-screen flex flex-col bg-gray-50 overflow-hidden">
+
+      {/* Header */}
+      <div className="bg-white border-b px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3 flex-shrink-0">
+        <div>
+          <h2 className="text-lg font-bold text-[#161950]">
+            {vehicleNumber || "Vehicle"}
+          </h2>
+          <p className="text-xs text-gray-500">
+            Trip ID: {selectedTrip.id}&nbsp;·&nbsp;
+            {formatDateTime(selectedTrip.startTime)} →{" "}
+            {selectedTrip.endTime !== "--"
+              ? formatDateTime(selectedTrip.endTime)
+              : "Ongoing"}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`px-3 py-1 rounded text-xs font-semibold ${
+            selectedTrip.status === "running"
+              ? "bg-green-50 text-green-700"
+              : "bg-red-50 text-red-600"
+          }`}>
+            {selectedTrip.status === "running" ? "Running" : "Stopped"}
+          </span>
+
+          <span className="px-3 py-1 rounded text-xs font-semibold bg-blue-50 text-blue-700">
+            {imageLoading && totalImageCount === 0
+              ? "Loading…"
+              : `${totalImageCount} Images`}
+          </span>
+        </div>
+      </div>
+
+      {/* Map + InfoPanel */}
+      <div className="flex-1 min-h-0 flex flex-col xl:flex-row gap-3 p-3 overflow-hidden">
+        <TripMap
+          route={selectedTrip.route}
+          filters={mapFilters}
+          onFiltersChange={setMapFilters}
+          center={mapCenter}
+        />
+
+        <InfoPanel
+          trip={selectedTrip}
+          vehicleId={vehicleNumber}
+          onImageClick={handleInfoImageClick}
+        />
+      </div>
+
+      {/* Image section */}
+      <div className="border-t bg-white flex-shrink-0">
+
+        {/* Pagination bar */}
+        {(totalImageCount > 0 || imageLoading) && (
+          <div className="flex items-center justify-between px-4 py-2 border-b bg-gray-50">
+            <div className="text-xs text-gray-500">
+              {imageLoading
+                ? "Loading images…"
+                : `Page ${imagePage + 1} of ${totalPages} · ${selectedTrip.images.length} shown`}
+            </div>
+
+            <div className="flex items-center gap-1">
+              {/* First */}
+              <button
+                onClick={() => goToPage(0)}
+                disabled={!hasPrev || imageLoading}
+                className="px-2 py-1 rounded text-xs font-medium disabled:opacity-30 hover:bg-gray-200 transition-colors"
+                title="First page"
+              >
+                «
+              </button>
+
+              {/* Prev */}
+              <button
+                onClick={() => goToPage(imagePage - 1)}
+                disabled={!hasPrev || imageLoading}
+                className="px-2 py-1 rounded text-xs font-medium disabled:opacity-30 hover:bg-gray-200 transition-colors"
+              >
+                ‹ Prev
+              </button>
+
+              {/* Page numbers — up to 7 centred around current */}
+              {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
+                let page = i;
+                if (totalPages > 7) {
+                  const start = Math.max(
+                    0,
+                    Math.min(imagePage - 3, totalPages - 7)
+                  );
+                  page = start + i;
+                }
+                return (
+                  <button
+                    key={page}
+                    onClick={() => goToPage(page)}
+                    disabled={imageLoading}
+                    className={`w-7 h-7 rounded text-xs font-medium transition-colors ${
+                      page === imagePage
+                        ? "bg-[#161950] text-white"
+                        : "hover:bg-gray-200 text-gray-600"
+                    }`}
+                  >
+                    {page + 1}
+                  </button>
+                );
+              })}
+
+              {/* Next */}
+              <button
+                onClick={() => goToPage(imagePage + 1)}
+                disabled={!hasNext || imageLoading}
+                className="px-2 py-1 rounded text-xs font-medium disabled:opacity-30 hover:bg-gray-200 transition-colors"
+              >
+                Next ›
+              </button>
+
+              {/* Last */}
+              {totalPages > 1 && (
+                <button
+                  onClick={() => goToPage(totalPages - 1)}
+                  disabled={!hasNext || imageLoading}
+                  className="px-2 py-1 rounded text-xs font-medium disabled:opacity-30 hover:bg-gray-200 transition-colors"
+                  title="Last page"
+                >
+                  »
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ImageViewer / states */}
+        {imageLoading ? (
+          <div className="flex items-center justify-center py-8 gap-2">
+            <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+            <span className="text-sm text-gray-500">Loading images…</span>
+          </div>
+        ) : imageError ? (
+          <div className="flex items-center justify-center py-6 gap-3">
+            <span className="text-sm text-red-500">{imageError}</span>
+            <button
+              onClick={() => loadImagePage(imagePage)}
+              className="text-sm text-blue-600 underline"
+            >
+              Retry
+            </button>
+          </div>
+        ) : selectedTrip.images.length > 0 ? (
+          <ImageViewer
+            images={selectedTrip.images}
+            initialIndex={activeImageIndex}
+          />
+        ) : (
+          <div className="flex items-center justify-center py-8 text-gray-400 text-sm">
+            No images found for this trip
+          </div>
+        )}
+      </div>
+    </div>
   );
 };
 

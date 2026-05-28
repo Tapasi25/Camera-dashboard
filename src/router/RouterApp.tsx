@@ -1,23 +1,30 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import {
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
 
-import DashboardPage from "../features/dashboard/pages/DashboardPage";
-import CameraPage from "../features/camera/pages/CameraPage";
-import LoginPage from "../features/auth/pages/LoginPage";
+import CameraPage from "@/features/camera/pages/CameraPage";
 
-const RouterApp = () => (
-  <BrowserRouter>
+export default function RouterApp() {
+  return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/track"
+        element={<CameraPage />}
+      />
 
-      <Route path="/" element={<Navigate to="/track" replace />} />
+      {/* DEFAULT ROUTE */}
 
-      <Route path="/dashboard" element={<DashboardPage />} />
-
-      <Route path="/track" element={<CameraPage />} />
-
-      <Route path="*" element={<Navigate to="/track" replace />} />
+      <Route
+        path="*"
+        element={
+          <Navigate
+            to="/track?cameraId=XC200241&vehicleNumber=MP18H5322&tripId=442"
+            replace
+          />
+        }
+      />
     </Routes>
-  </BrowserRouter>
-);
-
-export default RouterApp;
+  );
+}

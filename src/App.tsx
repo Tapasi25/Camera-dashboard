@@ -1,8 +1,7 @@
-import { RouterProvider } from "react-router-dom";
-import { router } from "./app/router";
+import RouterApp from "./router/RouterApp";
 
 function App() {
-  return <RouterProvider router={router} />;
+  return <RouterApp />;
 }
 
 export default App;

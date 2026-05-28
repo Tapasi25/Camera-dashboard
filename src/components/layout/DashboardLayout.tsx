@@ -1,5 +1,4 @@
 // components/layout/DashboardLayout.tsx
-import Sidebar from "./Sidebar";
 import Header from "./Header";
 
 type Props = {
@@ -13,10 +12,7 @@ const DashboardLayout = ({ children, noPadding = false }: Props) => {
       {/* HEADER */}
       <Header />
 
-      {/* BODY */}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* SIDEBAR */}
-        <Sidebar />
+      
 
         {/* MAIN CONTENT */}
         <main
@@ -29,7 +25,7 @@ const DashboardLayout = ({ children, noPadding = false }: Props) => {
           {children}
         </main>
       </div>
-    </div>
+    
   );
 };
 
