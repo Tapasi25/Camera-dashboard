@@ -1,0 +1,9 @@
+services:
+  logistics-frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: logistics-frontend:latest
+    ports:
+      - "6790:6790"
+    restart: unless-stopped
