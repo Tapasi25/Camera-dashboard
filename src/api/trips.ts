@@ -1,8 +1,5 @@
-// src/api/trips.ts
-
 import { request } from "./api";
 
-// ─── Types ─────────────────────────────────────────────
 export interface TripView {
   id: number;
   seq_number: string;
@@ -26,12 +23,9 @@ export interface TripView {
   };
 }
 
-// ─── APIs ─────────────────────────────────────────────
-
-// ✅ Get all trips
 export const getTrips = (params?: Record<string, string>) => {
   const qs = params
-    ? "?" + new URLSearchParams(params).toString()
+    ? `?${new URLSearchParams(params).toString()}`
     : "";
 
   return request<TripView[]>(`/trip/${qs}`);

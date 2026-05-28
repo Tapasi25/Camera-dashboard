@@ -17,8 +17,8 @@ const StatsCard = ({ label, value, sub, color }: StatsCardProps) => {
   return (
     <div className="
       flex flex-col justify-center items-start
-      h-[110px] w-full px-6
-      border-r border-gray-100 dark:border-dark-border last:border-r-0
+      min-h-[96px] sm:h-[110px] w-full px-4 sm:px-6
+      border-b sm:border-r border-gray-100 dark:border-dark-border last:border-b-0 xl:last:border-r-0
       rounded-lg transition-all duration-200
       hover:bg-[#f3f5ff] dark:hover:bg-dark-hover
     ">

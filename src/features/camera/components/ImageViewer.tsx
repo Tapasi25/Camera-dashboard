@@ -63,19 +63,19 @@ const Lightbox = ({
       </button>
 
       <button
-        className="absolute left-4 top-1/2 -translate-y-1/2 text-white/70 hover:text-white transition-colors bg-black/40 rounded-full p-2"
+        className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 text-white/70 hover:text-white transition-colors bg-black/40 rounded-full p-2"
         onClick={(e) => { e.stopPropagation(); onPrev(); }}
       >
         <IconChevronLeft size={28} stroke={1.5} />
       </button>
 
-      <div className="max-w-[1000px] w-full mx-16" onClick={(e) => e.stopPropagation()}>
+      <div className="max-w-[1000px] w-full mx-4 sm:mx-16" onClick={(e) => e.stopPropagation()}>
         <img
           src={img.url}
           alt={img.aiLabel ?? "Trip image"}
           className="w-full max-h-[80vh] object-contain rounded-lg"
         />
-        <div className="mt-3 flex items-center justify-between px-1">
+        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
           <div>
             <p className="text-white text-[14px] font-semibold">
               {img.displayDate} · {img.displayTime}
@@ -99,7 +99,7 @@ const Lightbox = ({
       </div>
 
       <button
-        className="absolute right-4 top-1/2 -translate-y-1/2 text-white/70 hover:text-white transition-colors bg-black/40 rounded-full p-2"
+        className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 text-white/70 hover:text-white transition-colors bg-black/40 rounded-full p-2"
         onClick={(e) => { e.stopPropagation(); onNext(); }}
       >
         <IconChevronRight size={28} stroke={1.5} />
@@ -161,10 +161,10 @@ const ImageViewer = ({ images, initialIndex = 0, onClose }: ImageViewerProps) =>
 
   return (
     <>
-      <div className="bg-white dark:bg-dark-card rounded-xl border border-gray-100 dark:border-dark-border p-3 flex items-center gap-4 flex-shrink-0">
+      <div className="bg-white dark:bg-dark-card rounded-xl border border-gray-100 dark:border-dark-border p-3 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 flex-shrink-0">
         {/* Thumbnail — click to open lightbox */}
         <div
-          className="w-[130px] h-[78px] rounded-lg overflow-hidden flex-shrink-0 relative cursor-pointer group"
+          className="w-full sm:w-[130px] h-[160px] sm:h-[78px] rounded-lg overflow-hidden flex-shrink-0 relative cursor-pointer group"
           onClick={() => setLightboxOpen(true)}
         >
           <img
@@ -191,8 +191,8 @@ const ImageViewer = ({ images, initialIndex = 0, onClose }: ImageViewerProps) =>
         {/* Controls */}
         <div className="flex-1 min-w-0">
           {/* Header */}
-          <div className="flex items-start justify-between mb-2">
-            <div>
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-2">
+            <div className="min-w-0">
               <p className="text-[13px] font-bold text-[#161950] dark:text-white">
                 {current.displayDate} · {current.displayTime}
               </p>
@@ -232,8 +232,8 @@ const ImageViewer = ({ images, initialIndex = 0, onClose }: ImageViewerProps) =>
           </div>
 
           {/* Playback buttons + counter + speed */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
               {[
                 { icon: <IconPlayerSkipBack  size={13} stroke={1.5} />, action: goFirst,   label: "first"   },
                 { icon: <IconPlayerTrackPrev size={13} stroke={1.5} />, action: goPrev,    label: "prev"    },
@@ -262,7 +262,7 @@ const ImageViewer = ({ images, initialIndex = 0, onClose }: ImageViewerProps) =>
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between md:justify-end gap-2">
               <span className="text-[11px] text-gray-400 dark:text-gray-500">
                 {currentIndex + 1} / {totalImages}
               </span>

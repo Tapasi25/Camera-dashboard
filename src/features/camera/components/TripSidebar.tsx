@@ -1,8 +1,16 @@
 // features/camera/components/TripSidebar.tsx
 
-import { useMemo, useState } from "react";
-import { IconSearch, IconChevronDown, IconChevronUp } from "@tabler/icons-react";
-import { Vehicle, Trip, SidebarFilter } from "../types/camera.types";
+import { useMemo, useState, useEffect } from "react";
+import {
+  IconSearch,
+  IconChevronDown,
+  IconChevronUp,
+} from "@tabler/icons-react";
+import {
+  Vehicle,
+  Trip,
+  SidebarFilter,
+} from "../types/camera.types";
 
 interface TripSidebarProps {
   routeTitle: string;
@@ -16,7 +24,11 @@ interface TripSidebarProps {
 
 // ─── Status Badge ─────────────────────────────────────
 
-const StatusBadge = ({ status }: { status: "running" | "stopped" }) => (
+const StatusBadge = ({
+  status,
+}: {
+  status: "running" | "stopped";
+}) => (
   <span
     className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
       status === "running"
@@ -40,20 +52,52 @@ const TripSidebar = ({
   onSelectTrip,
 }: TripSidebarProps) => {
   const [search, setSearch] = useState("");
-  const [expandedVehicles, setExpandedVehicles] = useState<Set<string>>(new Set());
-  const [statusFilter, setStatusFilter] = useState<SidebarFilter>(initialFilter);
+
+  const [expandedVehicles, setExpandedVehicles] = useState<Set<string>>(
+    new Set()
+  );
+
+  const [statusFilter, setStatusFilter] =
+    useState<SidebarFilter>(initialFilter);
+
+  const [truckFilter, setTruckFilter] = useState<string>("all");
+
+  const [dateFilter, setDateFilter] = useState<string>("all");
+
+  // ─── Auto Expand Selected Vehicle ────────────────────
+
+  useEffect(() => {
+    if (!selectedTripId) return;
+
+    const activeVehicle = vehicles.find((v) =>
+      v.trips.some((t) => t.id === selectedTripId)
+    );
+
+    if (!activeVehicle) return;
+
+    queueMicrotask(() => {
+      setExpandedVehicles(new Set([activeVehicle.id]));
+    });
+  }, [selectedTripId, vehicles]);
+
+  // ─── Toggle Vehicle ──────────────────────────────────
 
   const toggleVehicle = (vehicleId: string) => {
     setExpandedVehicles((prev) => {
       const next = new Set(prev);
-      next.has(vehicleId) ? next.delete(vehicleId) : next.add(vehicleId);
+
+      if (next.has(vehicleId)) {
+        next.delete(vehicleId);
+      } else {
+        next.add(vehicleId);
+      }
+
       return next;
     });
   };
-  const [truckFilter, setTruckFilter] = useState<string>("all");
-  const [dateFilter, setDateFilter] = useState<string>("all");
 
   // ─── Available Dates ─────────────────────────────────
+
   const availableDates = useMemo(() => {
     const dateMap = new Map<string, string>();
 
@@ -67,23 +111,34 @@ const TripSidebar = ({
 
     return Array.from(dateMap.entries())
       .sort(([a], [b]) => b.localeCompare(a))
-      .map(([value, label]) => ({ value, label }));
+      .map(([value, label]) => ({
+        value,
+        label,
+      }));
   }, [vehicles]);
 
   // ─── Filter Logic ────────────────────────────────────
+
   const filteredVehicles = useMemo(() => {
     return vehicles
       .filter((v) => truckFilter === "all" || v.id === truckFilter)
       .map((v) => ({
         ...v,
         trips: v.trips.filter((t) => {
-          const matchStatus = statusFilter === "all" || t.status === statusFilter;
-          const matchDate   = dateFilter === "all" || t.date === dateFilter;
+          const matchStatus =
+            statusFilter === "all" || t.status === statusFilter;
+
+          const matchDate =
+            dateFilter === "all" || t.date === dateFilter;
+
+          const searchValue = search.toLowerCase();
+
           const matchSearch =
             !search ||
-            t.name.toLowerCase().includes(search.toLowerCase()) ||
-            v.id.toLowerCase().includes(search.toLowerCase()) ||
-            t.device?.qr?.toLowerCase().includes(search.toLowerCase());
+            t.name.toLowerCase().includes(searchValue) ||
+            v.id.toLowerCase().includes(searchValue) ||
+            t.device?.qr?.toLowerCase().includes(searchValue);
+
           return matchStatus && matchDate && matchSearch;
         }),
       }))
@@ -93,12 +148,15 @@ const TripSidebar = ({
   const total = totalRunning + totalStopped;
 
   return (
-    <aside className="w-[220px] min-w-[220px] bg-white dark:bg-dark-nav border-r border-gray-100 dark:border-dark-border flex flex-col h-full overflow-hidden">
-
-      {/* 🔍 Search */}
+    <aside className="w-full lg:w-[220px] lg:min-w-[220px] bg-white dark:bg-dark-nav border-b lg:border-b-0 lg:border-r border-gray-100 dark:border-dark-border flex flex-col max-h-[48vh] lg:max-h-none lg:h-full overflow-hidden">
+      {/* Search */}
       <div className="px-3 pt-3 pb-2">
         <div className="relative">
-          <IconSearch size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+          <IconSearch
+            size={13}
+            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400"
+          />
+
           <input
             type="text"
             value={search}
@@ -109,35 +167,48 @@ const TripSidebar = ({
         </div>
       </div>
 
-      {/* 📊 Header Stats */}
+      {/* Header Stats */}
       <div className="px-3 pb-3 border-b dark:border-dark-border">
-        <p className="text-[13px] font-semibold text-[#161950] dark:text-white">{routeTitle}</p>
-        <p className="text-[11px] text-gray-400 dark:text-gray-500 mb-3">Trip History</p>
+        <p className="text-[13px] font-semibold text-[#161950] dark:text-white">
+          {routeTitle}
+        </p>
+
+        <p className="text-[11px] text-gray-400 dark:text-gray-500 mb-3">
+          Trip History
+        </p>
 
         <div className="flex justify-between text-center">
           <div className="flex-1">
             <p className="font-bold dark:text-white">{total}</p>
-            <p className="text-[10px] text-gray-400 dark:text-gray-500">Total</p>
+            <p className="text-[10px] text-gray-400 dark:text-gray-500">
+              Total
+            </p>
           </div>
+
           <div className="flex-1">
             <p className="font-bold text-green-500">{totalRunning}</p>
-            <p className="text-[10px] text-gray-400 dark:text-gray-500">Running</p>
+            <p className="text-[10px] text-gray-400 dark:text-gray-500">
+              Running
+            </p>
           </div>
+
           <div className="flex-1">
             <p className="font-bold text-red-500">{totalStopped}</p>
-            <p className="text-[10px] text-gray-400 dark:text-gray-500">Stopped</p>
+            <p className="text-[10px] text-gray-400 dark:text-gray-500">
+              Stopped
+            </p>
           </div>
         </div>
       </div>
 
-      {/* 🧩 Filters */}
+      {/* Filters */}
       <div className="px-3 py-2 border-b dark:border-dark-border space-y-2">
-
-        {/* Status + Truck */}
         <div className="grid grid-cols-2 gap-1">
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as SidebarFilter)}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as SidebarFilter)
+            }
             className="text-[11px] border dark:border-dark-border rounded px-2 py-1 bg-white dark:bg-dark-hover dark:text-gray-300"
           >
             <option value="all">All Status</option>
@@ -151,13 +222,15 @@ const TripSidebar = ({
             className="text-[11px] border dark:border-dark-border rounded px-2 py-1 bg-white dark:bg-dark-hover dark:text-gray-300"
           >
             <option value="all">All Trucks</option>
+
             {vehicles.map((v) => (
-              <option key={v.id} value={v.id}>{v.id}</option>
+              <option key={v.id} value={v.id}>
+                {v.id}
+              </option>
             ))}
           </select>
         </div>
 
-        {/* Date */}
         <div className="relative">
           <select
             value={dateFilter}
@@ -165,16 +238,23 @@ const TripSidebar = ({
             className="w-full text-[11px] border dark:border-dark-border rounded px-2 py-1 appearance-none bg-white dark:bg-dark-hover dark:text-gray-300"
           >
             <option value="all">All Dates</option>
+
             {availableDates.map(({ value, label }) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
           </select>
-          <IconChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400" />
+
+          <IconChevronDown
+            size={12}
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400"
+          />
         </div>
       </div>
 
-      {/* 🔘 Quick Tabs */}
-      <div className="px-3 py-2 flex gap-1 border-b dark:border-dark-border">
+      {/* Quick Tabs */}
+      <div className="px-3 py-2 flex w-full gap-2 border-b overflow-hidden">
         {(["all", "running", "stopped"] as SidebarFilter[]).map((f) => (
           <button
             key={f}
@@ -190,55 +270,93 @@ const TripSidebar = ({
         ))}
       </div>
 
-      {/* 📦 List */}
-      <div className="flex-1 overflow-y-auto">
+      {/* List */}
+      <div className="flex-1 min-h-[160px] overflow-y-auto lg:min-h-0">
         {filteredVehicles.map((vehicle) => {
           const isExpanded = expandedVehicles.has(vehicle.id);
 
           return (
             <div key={vehicle.id} className="border-b dark:border-dark-border">
-
-              {/* Vehicle header */}
               <button
                 onClick={() => toggleVehicle(vehicle.id)}
                 className="w-full flex items-center justify-between px-3 py-2 hover:bg-gray-50 dark:hover:bg-dark-hover transition-colors"
               >
                 <div className="text-left">
-                  <p className="font-bold text-[13px] text-[#161950] dark:text-white">{vehicle.id}</p>
-                  <p className="text-[10px] text-gray-400 dark:text-gray-500">{vehicle.trips.length} trip{vehicle.trips.length !== 1 ? "s" : ""}</p>
+                  <p className="font-bold text-[13px] text-[#161950] dark:text-white">
+                    {vehicle.id}
+                  </p>
+
+                  <p className="text-[10px] text-gray-400 dark:text-gray-500">
+                    {vehicle.trips.length} trip
+                    {vehicle.trips.length !== 1 ? "s" : ""}
+                  </p>
                 </div>
-                {isExpanded
-                  ? <IconChevronUp size={14} className="text-gray-400 flex-shrink-0" />
-                  : <IconChevronDown size={14} className="text-gray-400 flex-shrink-0" />}
+
+                {isExpanded ? (
+                  <IconChevronUp
+                    size={14}
+                    className="text-gray-400 flex-shrink-0"
+                  />
+                ) : (
+                  <IconChevronDown
+                    size={14}
+                    className="text-gray-400 flex-shrink-0"
+                  />
+                )}
               </button>
 
-              {/* Trips list */}
-              {isExpanded && vehicle.trips.map((trip) => {
-                const isActive = selectedTripId === trip.id;
+              {isExpanded &&
+                vehicle.trips.map((trip) => {
+                  const isActive = selectedTripId === trip.id;
 
-                return (
-                  <button
-                    key={trip.id}
-                    onClick={() => onSelectTrip(trip, vehicle.id)}
-                    className={`w-full text-left px-3 py-2 border-l-4 ${
-                      isActive
-                        ? "border-[#161950] dark:border-[#465FFF] bg-blue-50 dark:bg-[#465FFF]/10"
-                        : "border-transparent hover:bg-gray-50 dark:hover:bg-dark-hover"
-                    }`}
-                  >
-                    <div className="flex items-center gap-1">
-                      <span className="font-semibold text-sm dark:text-gray-200">{trip.name}</span>
-                      <StatusBadge status={trip.status} />
-                      <span className="ml-auto text-[10px] text-blue-500 dark:text-blue-400">
-                        {trip.device?.qr || "NA"}
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-gray-400 dark:text-gray-500">
-                      {trip.startTime} – {trip.endTime}
-                    </p>
-                  </button>
-                );
-              })}
+                  return (
+                    <button
+                      key={trip.id}
+                      onClick={() => onSelectTrip(trip, vehicle.id)}
+                      className={`w-full text-left px-3 py-2 border-l-4 ${
+                        isActive
+                          ? "border-[#161950] dark:border-[#465FFF] bg-blue-50 dark:bg-[#465FFF]/10"
+                          : "border-transparent hover:bg-gray-50 dark:hover:bg-dark-hover"
+                      }`}
+                    >
+                      <div className="flex items-center gap-1">
+                        <span className="font-semibold text-sm dark:text-gray-200">
+                          {trip.name}
+                        </span>
+
+                        <StatusBadge status={trip.status} />
+
+                        <span className="ml-auto text-[10px] text-blue-500 dark:text-blue-400">
+                          {trip.device?.qr || "NA"}
+                        </span>
+                      </div>
+
+                      <p className="text-[10px] text-gray-400 dark:text-gray-500">
+
+  {new Date(trip.startTime).toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })}
+
+  {" — "}
+
+  {trip.endTime !== "--"
+    ? new Date(trip.endTime).toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "--"}
+
+</p>
+                    </button>
+                  );
+                })}
             </div>
           );
         })}

@@ -15,9 +15,9 @@ interface InfoPanelProps {
 // ─── UI Components ─────────────────────────────────────
 
 const Row = ({ label, value }: { label: string; value: string }) => (
-  <div className="flex items-center justify-between py-2 border-b border-gray-50 dark:border-dark-border last:border-0">
+  <div className="flex items-start justify-between gap-3 py-2 border-b border-gray-50 dark:border-dark-border last:border-0">
     <span className="text-[11px] text-gray-400 dark:text-gray-500">{label}</span>
-    <span className="text-[11px] font-semibold text-[#161950] dark:text-gray-200">{value}</span>
+    <span className="min-w-0 text-right text-[11px] font-semibold text-[#161950] dark:text-gray-200 break-words">{value}</span>
   </div>
 );
 
@@ -58,11 +58,11 @@ const AiGalleryModal = ({ images, onClose, onImageClick }: AiGalleryModalProps) 
         </button>
       </div>
 
-      <div className="p-4 grid grid-cols-3 gap-3 overflow-y-auto">
+      <div className="p-4 grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto">
         {images.map((img) => (
           <div
             key={img.id}
-            className="cursor-pointer rounded-xl overflow-hidden border dark:border-dark-border"
+            className="relative cursor-pointer rounded-xl overflow-hidden border dark:border-dark-border"
             onClick={() => { onImageClick(img); onClose(); }}
           >
             <img src={img.thumbnail} alt={img.aiLabel} className="w-full h-[120px] object-cover" />
@@ -88,7 +88,7 @@ const InfoPanel = ({ trip, vehicleId, onImageClick }: InfoPanelProps) => {
 
   return (
     <>
-      <div className="w-[240px] min-w-[240px] flex flex-col gap-3 overflow-y-auto">
+      <div className="w-full xl:w-[240px] xl:min-w-[240px] grid grid-cols-1 sm:grid-cols-2 xl:flex xl:flex-col gap-3 overflow-visible xl:overflow-y-auto">
 
         <PanelCard title="Device INFO">
           <Row label="Device" value={trip.device?.qr || "NA"} />
@@ -98,8 +98,35 @@ const InfoPanel = ({ trip, vehicleId, onImageClick }: InfoPanelProps) => {
         <PanelCard title="Trip Details">
           <Row label="Trip No"    value={trip.name || "-"} />
           <Row label="Vehicle"    value={vehicleId} />
-          <Row label="Trip Start" value={trip.startTime || "-"} />
-          <Row label="Trip End"   value={trip.endTime || "-"} />
+          <Row
+  label="Trip Start"
+  value={
+    trip.startTime
+      ? new Date(trip.startTime).toLocaleString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "-"
+  }
+/>
+
+<Row
+  label="Trip End"
+  value={
+    trip.endTime && trip.endTime !== "--"
+      ? new Date(trip.endTime).toLocaleString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "-"
+  }
+/>
         </PanelCard>
 
         {/* Image Counts */}

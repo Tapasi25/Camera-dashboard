@@ -1,6 +1,7 @@
 // features/camera/components/TripMap.tsx
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   GoogleMap,
   useJsApiLoader,
@@ -27,10 +28,22 @@ interface TripMapProps {
 }
 
 // ─── Filter Button ─────────────────────────────────────────────────────────────
-const MapFilterBtn = ({ label, active, activeColor, icon, onClick }: any) => (
+const MapFilterBtn = ({
+  label,
+  active,
+  activeColor,
+  icon,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  activeColor: string;
+  icon: ReactNode;
+  onClick: () => void;
+}) => (
   <button
     onClick={onClick}
-    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12px] font-semibold border transition-all ${
+    className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12px] font-semibold border transition-all ${
       active
         ? `${activeColor} text-white border-transparent`
         : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
@@ -45,7 +58,7 @@ const MapFilterBtn = ({ label, active, activeColor, icon, onClick }: any) => (
 const GPSLogsPanel = ({ points }: { points: MapPoint[] }) => {
   const visible = points.slice(0, 8);
   return (
-    <div className="absolute bottom-4 left-4 z-[1000] bg-white rounded-xl border border-gray-200 shadow-md overflow-hidden w-[280px]">
+    <div className="absolute bottom-3 left-3 right-3 sm:right-auto z-[1000] bg-white rounded-xl border border-gray-200 shadow-md overflow-hidden sm:w-[280px]">
       <div className="px-3 py-2 border-b border-gray-100 flex items-center justify-between">
         <span className="text-[12px] font-bold text-[#161950]">GPS Logs</span>
         <span className="text-[10px] text-gray-400">{points.length} points</span>
@@ -122,11 +135,29 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
   }, [validRoute, filters]);
 
   // ─── Recenter when center changes ─────────────────────────────────────────
-  useEffect(() => {
-    if (mapRef.current) {
-      mapRef.current.panTo({ lat: center[0], lng: center[1] });
+ useEffect(() => {
+  if (!mapRef.current || validRoute.length === 0) return;
+
+  const bounds = new window.google.maps.LatLngBounds();
+
+  validRoute.forEach((point) => {
+    bounds.extend({
+      lat: point.lat,
+      lng: point.lng,
+    });
+  });
+
+  mapRef.current.fitBounds(bounds);
+
+  // Optional padding
+  setTimeout(() => {
+    const currentZoom = mapRef.current?.getZoom();
+
+    if (currentZoom && currentZoom > 16) {
+      mapRef.current?.setZoom(16);
     }
-  }, [center]);
+  }, 300);
+}, [validRoute]);
 
   // ─── Marker icon ──────────────────────────────────────────────────────────
   const getIcon = (point: MapPoint) => {
@@ -141,10 +172,10 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
   };
 
   return (
-    <div className="flex flex-col flex-1 bg-white rounded-xl border border-gray-100">
+    <div className="flex flex-col flex-1 min-w-0 min-h-[420px] xl:min-h-0 bg-white rounded-xl border border-gray-100 overflow-hidden">
 
       {/* ── Toolbar ── */}
-      <div className="px-4 py-2.5 border-b flex items-center gap-2 flex-wrap bg-white">
+      <div className="px-3 sm:px-4 py-2.5 border-b flex items-center gap-2 overflow-x-auto bg-white">
         <MapFilterBtn label="Running"  active={filters.running}  activeColor="bg-green-600"   icon={<IconPlayerPlay size={13} />}  onClick={() => toggle("running")} />
         <MapFilterBtn label="Stopped"  active={filters.stopped}  activeColor="bg-red-500"     icon={<IconPlayerStop size={13} />}  onClick={() => toggle("stopped")} />
         <MapFilterBtn label="Show All" active={isShowAll}        activeColor="bg-[#161950]"   icon={<IconMap size={13} />}         onClick={setShowAll} />
@@ -153,7 +184,7 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
       </div>
 
       {/* ── Map ── */}
-      <div className="relative flex-1" style={{ minHeight: 340 }}>
+      <div className="relative flex-1 min-h-[320px] sm:min-h-[360px]">
         {!isLoaded ? (
           <div className="flex items-center justify-center h-full text-gray-400 text-sm">
             Loading map...
@@ -165,12 +196,18 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
           </div>
         ) : (
           <GoogleMap
-            mapContainerStyle={{ width: "100%", height: "100%" }}
-            center={{ lat: center[0], lng: center[1] }}
-            zoom={8}
-            onLoad={(map) => { mapRef.current = map; }}
-            mapTypeId={filters.satellite ? "satellite" : "roadmap"}
-          >
+  mapContainerStyle={{ width: "100%", height: "100%" }}
+  defaultCenter={{ lat: center[0], lng: center[1] }}
+  defaultZoom={8}
+  onLoad={(map) => {
+    mapRef.current = map;
+  }}
+  mapTypeId={
+    filters.satellite
+      ? "satellite"
+      : "roadmap"
+  }
+>
             {/* Route polyline */}
             <Polyline
               path={path}
@@ -195,18 +232,14 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
               />
             )}
 
-            {/* Route points — hover to show date/time */}
             {visiblePoints.map((p, i) => (
-              <Marker
-                key={i}
-                position={{ lat: p.lat, lng: p.lng }}
-                icon={getIcon(p)}
-                onMouseOver={() => setHoveredPoint(p)}
-                onMouseOut={() => setHoveredPoint(null)}
-                onClick={() => setHoveredPoint(p)}
-              />
-            ))}
-
+  <Marker
+    key={`${p.lat}-${p.lng}-${i}`}
+    position={{ lat: p.lat, lng: p.lng }}
+    icon={getIcon(p)}
+    onClick={() => setHoveredPoint(p)}
+  />
+))}
             {/* Hover InfoWindow */}
             {hoveredPoint && (
               <InfoWindow

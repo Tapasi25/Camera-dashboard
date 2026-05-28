@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  IconCamera, IconBolt, IconBell, IconChevronDown,
+  IconCamera, IconBolt, IconChevronDown,
   IconUser, IconLogout, IconMail, IconSun, IconMoon,
 } from "@tabler/icons-react";
 import { getProfile } from "@/api/auth";
@@ -40,21 +40,21 @@ const Header = () => {
   };
 
   return (
-    <header className="h-12 w-full border-b bg-white dark:bg-dark-nav dark:border-dark-border flex items-center justify-between px-2">
+    <header className="h-14 md:h-12 w-full border-b bg-white dark:bg-dark-nav dark:border-dark-border flex items-center justify-between gap-3 px-3 md:px-2">
 
       {/* LEFT SIDE */}
-      <div className="flex items-center gap-3">
-        <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#465FFF] to-[#073D93] flex items-center justify-center">
-          <IconCamera className="text-white" size={24} stroke={1.5} />
+      <div className="flex min-w-0 items-center gap-2.5 md:gap-3">
+        <div className="h-9 w-9 shrink-0 rounded-xl bg-[#161950] flex items-center justify-center">
+          <IconCamera className="text-white" size={22} stroke={1.5} />
         </div>
-        <h1 className="text-xl font-semibold text-[#161950] dark:text-white">Camera</h1>
+        <h1 className="truncate text-lg md:text-xl font-semibold text-[#161950] dark:text-white">Camera</h1>
       </div>
 
       {/* RIGHT SIDE */}
-      <div className="flex items-center gap-6">
+      <div className="flex shrink-0 items-center gap-3 sm:gap-4 md:gap-6">
 
         {/* Quick Actions */}
-        <div className="flex items-center gap-2 text-sm cursor-pointer text-[#161950] dark:text-gray-200 hover:opacity-80">
+         {/*<div className="flex items-center gap-2 text-sm cursor-pointer text-[#161950] dark:text-gray-200 hover:opacity-80">
           <div className="h-8 w-8 rounded-full bg-gradient-to-br from-[#465FFF] to-[#073D93] flex items-center justify-center">
             <IconBolt className="text-white" size={20} stroke={1.5} />
           </div>
@@ -65,6 +65,7 @@ const Header = () => {
             </div>
           </div>
         </div>
+        */}
 
         {/* Dark / Light toggle — matches icon button style */}
         <button
@@ -77,20 +78,15 @@ const Header = () => {
             : <IconMoon size={24} stroke={1.5} />
           }
         </button>
+  
 
-        {/* Notification */}
-        <div className="relative cursor-pointer">
-          <IconBell className="text-[#161950] dark:text-gray-300 hover:opacity-70" size={24} stroke={1.5} />
-          <span className="absolute -top-1 -right-1 h-4 w-4 bg-green-500 text-white text-[10px] flex items-center justify-center rounded-full">
-            2
-          </span>
-        </div>
+  
 
         {/* Profile */}
         <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setDropdownOpen((v) => !v)}
-            className="h-8 w-8 rounded-full bg-gradient-to-br from-[#465FFF] to-[#073D93] flex items-center justify-center hover:opacity-90 transition-opacity"
+            className="h-8 w-8 rounded-full  bg-[#161950] flex items-center justify-center hover:opacity-90 transition-opacity"
           >
             <IconUser className="text-white" size={20} stroke={1.5} />
           </button>
@@ -105,7 +101,7 @@ const Header = () => {
                   <div className="h-8 w-8 rounded-full bg-gradient-to-br from-[#465FFF] to-[#073D93] flex items-center justify-center shrink-0">
                     <IconUser className="text-white" size={16} stroke={1.5} />
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-[#161950] dark:text-white truncate">{user?.name ?? "—"}</p>
                     <div className="flex items-center gap-1 text-xs text-gray-400 dark:text-gray-500">
                       <IconMail size={11} stroke={1.5} />
