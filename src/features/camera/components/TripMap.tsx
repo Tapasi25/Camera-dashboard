@@ -1,6 +1,7 @@
 // features/camera/components/TripMap.tsx
 
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -38,17 +39,9 @@ interface TripMapProps {
 }
 
 const MapFilterBtn = ({
-  label,
-  active,
-  activeColor,
-  icon,
-  onClick,
+  label, active, activeColor, icon, onClick,
 }: {
-  label: string;
-  active: boolean;
-  activeColor: string;
-  icon: ReactNode;
-  onClick: () => void;
+  label: string; active: boolean; activeColor: string; icon: ReactNode; onClick: () => void;
 }) => (
   <button
     onClick={onClick}
@@ -109,25 +102,20 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
     googleMapsApiKey: "AIzaSyAwuWNXRRx-F3057Kdt6_JQuMaMjSBo-9g",
   });
 
-  const mapRef      = useRef<google.maps.Map | null>(null);
-  const mapAreaRef  = useRef<HTMLDivElement>(null);
+  const mapRef     = useRef<google.maps.Map | null>(null);
+  const mapAreaRef = useRef<HTMLDivElement>(null);
 
-  const [hoveredPoint, setHoveredPoint] = useState<MapPoint | null>(null);
-
-  // Measured height of the map area div, used as explicit px height for GoogleMap.
-  // GoogleMap's height:"100%" fails when the parent height comes purely from flex —
-  // giving it a concrete pixel value fixes the blank-map bug on all screen sizes.
+  const [hoveredPoint,  setHoveredPoint]  = useState<MapPoint | null>(null);
   const [mapAreaHeight, setMapAreaHeight] = useState(300);
 
+  // Measure actual rendered height so GoogleMap always gets a real px value
   useEffect(() => {
     const el = mapAreaRef.current;
     if (!el) return;
-
     const ro = new ResizeObserver(([entry]) => {
       const h = entry.contentRect.height;
       if (h > 0) setMapAreaHeight(h);
     });
-
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -135,13 +123,9 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
   // ── filters ──────────────────────────────────────────────
 
   const toggle = (key: keyof MapFilters) => {
-    if (key === "running") {
-      onFiltersChange({ ...filters, running: true, stopped: false });
-    } else if (key === "stopped") {
-      onFiltersChange({ ...filters, running: false, stopped: true });
-    } else {
-      onFiltersChange({ ...filters, [key]: !filters[key] });
-    }
+    if (key === "running")       onFiltersChange({ ...filters, running: true,  stopped: false });
+    else if (key === "stopped")  onFiltersChange({ ...filters, running: false, stopped: true  });
+    else                         onFiltersChange({ ...filters, [key]: !filters[key] });
   };
 
   const setShowAll = () => onFiltersChange({ ...filters, running: true, stopped: true });
@@ -171,29 +155,49 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
     });
   }, [validRoute, filters]);
 
-  // ── auto-fit zoom ────────────────────────────────────────
+  // ── fitBounds ────────────────────────────────────────────
+  // Extracted as a stable callback so it can be called from
+  // both onLoad (map just mounted) and the validRoute effect
+  // (route data arrived after map was already mounted).
 
-  useEffect(() => {
-    if (!mapRef.current || validRoute.length === 0) return;
-    const map = mapRef.current;
+  const fitRoute = useCallback((map: google.maps.Map) => {
+    if (validRoute.length === 0) return;
 
     if (validRoute.length === 1) {
-      map.panTo({ lat: Number(validRoute[0].lat), lng: Number(validRoute[0].lng) });
+      map.setCenter({ lat: Number(validRoute[0].lat), lng: Number(validRoute[0].lng) });
       map.setZoom(15);
       return;
     }
 
     const bounds = new window.google.maps.LatLngBounds();
-    validRoute.forEach((p) => bounds.extend({ lat: Number(p.lat), lng: Number(p.lng) }));
-    map.fitBounds(bounds, { top: 30, right: 30, bottom: 30, left: 30 });
+    validRoute.forEach((p) =>
+      bounds.extend({ lat: Number(p.lat), lng: Number(p.lng) })
+    );
 
+    // Generous padding so start/end markers are never clipped by edges
+    map.fitBounds(bounds, { top: 60, right: 60, bottom: 60, left: 60 });
+
+    // Clamp after fitBounds settles — geography drives the zoom,
+    // we only prevent extreme values
     setTimeout(() => {
       const zoom = map.getZoom();
-      if (!zoom) return;
-      if (zoom > 16) map.setZoom(16);
-      else if (zoom < 10) map.setZoom(10);
-    }, 300);
+      if (zoom === undefined) return;
+      if      (zoom > 16) map.setZoom(16);  // too close (e.g. 2 nearby stops)
+      else if (zoom < 10) map.setZoom(10);  // too far   (e.g. sparse interstate)
+    }, 500);
   }, [validRoute]);
+
+  // Called when map first mounts — most reliable moment to fit
+  const handleMapLoad = useCallback((map: google.maps.Map) => {
+    mapRef.current = map;
+    // Small delay lets the container finish painting at its real size
+    setTimeout(() => fitRoute(map), 100);
+  }, [fitRoute]);
+
+  // Also re-fit whenever route data changes (async load after map mount)
+  useEffect(() => {
+    if (mapRef.current) fitRoute(mapRef.current);
+  }, [fitRoute]);
 
   // ── marker icons ─────────────────────────────────────────
 
@@ -210,7 +214,8 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
 
   return (
     <div className="flex flex-col flex-1 min-w-0 w-full rounded-xl border border-gray-100 bg-white overflow-hidden
-                    h-[345px] sm:h-[425px] xl:h-[565px]">
+                h-[500px] xl:h-auto">
+                      
 
       {/* Toolbar */}
       <div className="flex-shrink-0 px-3 sm:px-4 py-2.5 border-b flex items-center gap-2 overflow-x-auto bg-white">
@@ -221,7 +226,7 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
         <MapFilterBtn label="Satellite" active={filters.satellite} activeColor="bg-[#161950]"  icon={<IconSatellite size={13} />}   onClick={() => toggle("satellite")} />
       </div>
 
-      {/* Map area — flex-1 fills remaining height; ResizeObserver measures it */}
+      {/* Map area */}
       <div ref={mapAreaRef} className="relative flex-1 overflow-hidden">
 
         {!isLoaded && (
@@ -239,11 +244,10 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
 
         {isLoaded && validRoute.length > 0 && (
           <GoogleMap
-            // Use measured pixel height — never "100%" which can resolve to 0
             mapContainerStyle={{ width: "100%", height: `${mapAreaHeight}px` }}
             center={{ lat: center[0], lng: center[1] }}
             zoom={15}
-            onLoad={(map) => { mapRef.current = map; }}
+            onLoad={handleMapLoad}
             mapTypeId={filters.satellite ? "satellite" : "roadmap"}
             options={{
               fullscreenControl: false,

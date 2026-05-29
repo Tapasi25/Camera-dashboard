@@ -367,7 +367,8 @@ const InfoPanel = ({
               </p>
 
               <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1">
-                Total
+
+Total Images
               </p>
             </div>
 
@@ -378,7 +379,7 @@ const InfoPanel = ({
               </p>
 
               <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1">
-                AI Detected
+                Human Detections
               </p>
             </div>
 
@@ -443,7 +444,7 @@ const InfoPanel = ({
     }
     className="w-full py-2.5 rounded-xl border border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-border hover:bg-gray-100 dark:hover:bg-dark-border/70 transition-colors text-[12px] font-semibold text-[#161950] dark:text-white"
   >
-    View All Human Detections (
+    View Human Detections (
     {aiImages.length})
   </button>
 
@@ -453,7 +454,7 @@ const InfoPanel = ({
 }
     className="w-full py-2.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 transition-colors text-[12px] font-semibold text-blue-700"
   >
-    Show All Images (
+    View All Images (
     {trip.images?.length || 0}
     )
   </button>
