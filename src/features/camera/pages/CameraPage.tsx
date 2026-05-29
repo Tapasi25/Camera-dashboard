@@ -340,6 +340,8 @@ const CameraPage = () => {
     startDate: string;
     endDate: string;
   } | null>(null);
+  const imageViewerRef =
+  useRef<HTMLDivElement>(null);
 
   // ───────────────────────────────────────────────────────────
   // LOAD IMAGES
@@ -599,7 +601,16 @@ const CameraPage = () => {
       setActiveImageIndex(idx);
     }
   };
+const handleShowAllImages = () => {
+  if (!selectedTrip?.images?.length) return;
 
+  setActiveImageIndex(0);
+
+  imageViewerRef.current?.scrollIntoView({
+    behavior: "smooth",
+    block: "start",
+  });
+};
   // ───────────────────────────────────────────────────────────
   // STATES
   // ───────────────────────────────────────────────────────────
@@ -695,14 +706,17 @@ const CameraPage = () => {
           }
           center={mapCenter}
         />
-
-        <InfoPanel
-          trip={selectedTrip}
-          vehicleId={vehicleNumber}
-          onImageClick={
-            handleInfoImageClick
-          }
-        />
+<InfoPanel
+  trip={selectedTrip}
+  vehicleId={vehicleNumber}
+  onImageClick={
+    handleInfoImageClick
+  }
+  onShowAllImages={
+    handleShowAllImages
+  }
+/>
+        
       </div>
 
       {/* Image Section */}
@@ -717,14 +731,15 @@ const CameraPage = () => {
           </div>
         ) : selectedTrip.images.length >
           0 ? (
-          <ImageViewer
-            images={
-              selectedTrip.images
-            }
-            initialIndex={
-              activeImageIndex
-            }
-          />
+   <div
+  ref={imageViewerRef}
+  className="scroll-mt-20"
+>
+  <ImageViewer
+    images={selectedTrip.images}
+    initialIndex={activeImageIndex}
+  />
+</div>
         ) : (
           <div className="flex items-center justify-center py-6 text-gray-400 text-sm">
             No images found for this

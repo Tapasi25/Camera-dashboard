@@ -12,15 +12,15 @@ import {
 // ─────────────────────────────────────────────────────────────
 // Props
 // ─────────────────────────────────────────────────────────────
-
 interface InfoPanelProps {
   trip: Trip;
   vehicleId: string;
   onImageClick: (
     image: TripImage
   ) => void;
-}
 
+  onShowAllImages: () => void;
+}
 // ─────────────────────────────────────────────────────────────
 // UI Components
 // ─────────────────────────────────────────────────────────────
@@ -76,7 +76,7 @@ const AiGalleryModal = ({
   useState<TripImage | null>(null);
 
 const [displayCount, setDisplayCount] =
-  useState(100);
+  useState(50);
 
 const visibleImages =
   images.slice(0, displayCount);
@@ -124,6 +124,7 @@ const visibleImages =
       }
       className="border border-gray-200 rounded-lg px-2 py-1 text-sm bg-white dark:bg-dark-card"
     >
+      <option value={50}>50</option>
       <option value={100}>100</option>
       <option value={200}>200</option>
       <option value={300}>300</option>
@@ -244,11 +245,16 @@ const visibleImages =
 const InfoPanel = ({
   trip,
   vehicleId,
+  onShowAllImages,
 }: InfoPanelProps) => {
   const [
     showAiGallery,
     setShowAiGallery,
   ] = useState(false);
+  const [
+  showAllGallery,
+  setShowAllGallery,
+] = useState(false);
 
   // Human detected images only
   const aiImages =
@@ -427,19 +433,32 @@ const InfoPanel = ({
               </div>
 
               {/* View More */}
-              {remainingAi > 0 && (
-                <button
-                  onClick={() =>
-                    setShowAiGallery(
-                      true
-                    )
-                  }
-                  className="w-full py-2.5 rounded-xl border border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-border hover:bg-gray-100 dark:hover:bg-dark-border/70 transition-colors text-[12px] font-semibold text-[#161950] dark:text-white"
-                >
-                  View All (
-                  {aiImages.length})
-                </button>
-              )}
+              <div className="space-y-2">
+
+  <button
+    onClick={() =>
+      setShowAiGallery(
+        true
+      )
+    }
+    className="w-full py-2.5 rounded-xl border border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-border hover:bg-gray-100 dark:hover:bg-dark-border/70 transition-colors text-[12px] font-semibold text-[#161950] dark:text-white"
+  >
+    View All Human Detections (
+    {aiImages.length})
+  </button>
+
+  <button
+   onClick={() =>
+  setShowAllGallery(true)
+}
+    className="w-full py-2.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 transition-colors text-[12px] font-semibold text-blue-700"
+  >
+    Show All Images (
+    {trip.images?.length || 0}
+    )
+  </button>
+
+</div>
             </div>
           )}
         </PanelCard>
@@ -456,6 +475,14 @@ const InfoPanel = ({
           }
         />
       )}
+      {showAllGallery && (
+  <AiGalleryModal
+    images={trip.images || []}
+    onClose={() =>
+      setShowAllGallery(false)
+    }
+  />
+)}
     </>
   );
 };
