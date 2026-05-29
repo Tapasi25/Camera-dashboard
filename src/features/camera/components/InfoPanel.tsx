@@ -103,7 +103,7 @@ const visibleImages =
               />
 
               <h2 className="text-xl font-bold text-[#161950] dark:text-white">
-                All images (
+                All (
                 {images.length})
               </h2>
             </div>
