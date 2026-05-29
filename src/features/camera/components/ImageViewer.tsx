@@ -398,6 +398,29 @@ const ImageViewer = ({
             alt="camera"
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
+          <div className="absolute inset-0 flex items-center justify-center">
+  <button
+    onClick={(e) => {
+      e.stopPropagation();
+      togglePlay();
+    }}
+    className="w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 flex items-center justify-center transition-colors"
+  >
+    {isPlaying ? (
+      <IconPlayerPause
+        size={20}
+        className="text-white"
+        stroke={2}
+      />
+    ) : (
+      <IconPlayerPlay
+        size={20}
+        className="text-white"
+        stroke={2}
+      />
+    )}
+  </button>
+</div>
 
           {current.type === "ai" && (
             <span className="absolute top-1 right-1 text-[9px] bg-amber-500 text-white font-bold px-1.5 py-0.5 rounded">

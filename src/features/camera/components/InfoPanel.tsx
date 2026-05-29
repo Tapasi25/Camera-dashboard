@@ -103,7 +103,7 @@ const visibleImages =
               />
 
               <h2 className="text-xl font-bold text-[#161950] dark:text-white">
-                Human Detections (
+                All images (
                 {images.length})
               </h2>
             </div>
@@ -189,7 +189,7 @@ const visibleImages =
                     <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                       <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur flex items-center justify-center border border-white/30">
                         <IconMaximize
-                          size={22}
+                          size={20}
                           className="text-white"
                         />
                       </div>
