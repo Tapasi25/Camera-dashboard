@@ -3,9 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-http://172.105.61.24:6789}
     image: logistics-frontend:latest
     ports:
-      - "6790:80"
+      - "6790:6790"
     restart: unless-stopped
