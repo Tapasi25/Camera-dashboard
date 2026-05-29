@@ -276,7 +276,7 @@ const TripMap = ({
   // ───────────────────────────────────────────────────────────
 
   return (
-    <div className="flex flex-col flex-1 min-w-0 min-h-[420px] xl:min-h-0 bg-white rounded-xl border border-gray-100 overflow-hidden">
+    <div className="flex flex-col flex-1 min-w-0 h-[320px] sm:h-[400px] xl:h-auto bg-white rounded-xl border border-gray-100 overflow-hidden">
 
       {/* Toolbar */}
       <div className="px-3 sm:px-4 py-2.5 border-b flex items-center gap-2 overflow-x-auto bg-white">
@@ -318,7 +318,7 @@ const TripMap = ({
       </div>
 
       {/* MAP */}
-      <div className="relative flex-1 min-h-[320px] sm:min-h-[360px]">
+      <div className="relative h-full min-h-[250px] sm:min-h-[360px]">
 
         {!isLoaded ? (
           <div className="flex items-center justify-center h-full text-gray-400 text-sm">

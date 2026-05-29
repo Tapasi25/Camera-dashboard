@@ -170,7 +170,7 @@ const Lightbox = ({
 
       {/* Bottom controls */}
       <div
-        className="flex-shrink-0 flex items-center justify-center gap-3 px-4 py-3 bg-black/60"
+        className="flex-shrink-0 flex flex-wrap items-center justify-center gap-2 px-4 py-3 bg-black/60"
         onClick={(e) => e.stopPropagation()}
       >
         {/* First */}
@@ -387,10 +387,10 @@ const ImageViewer = ({
   return (
     <>
       {/* Strip */}
-      <div className="bg-white dark:bg-dark-card border-t dark:border-dark-border p-2 sm:p-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 flex-shrink-0">
+      <div className="bg-white dark:bg-dark-card border-t dark:border-dark-border p-2 sm:p-3 flex flex-col gap-2 sm:gap-3">
         {/* Thumbnail */}
         <div
-          className="w-full sm:w-[110px] h-[140px] sm:h-[70px] rounded-lg overflow-hidden flex-shrink-0 relative cursor-pointer group"
+          className="w-full sm:w-[110px] h-[90px] sm:h-[70px] rounded-lg overflow-hidden flex-shrink-0 relative cursor-pointer group"
           onClick={openLightbox}
         >
           <img
@@ -423,7 +423,7 @@ const ImageViewer = ({
         {/* Controls */}
         <div className="flex-1 min-w-0">
           {/* Info */}
-          <div className="flex items-start justify-between gap-2 mb-1.5">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-1.5">
             <div className="min-w-0">
               <p className="text-[12px] font-bold text-[#161950] dark:text-white truncate">
                 {current.displayDate} · {current.displayTime}

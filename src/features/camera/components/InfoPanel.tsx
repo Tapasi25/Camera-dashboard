@@ -271,7 +271,7 @@ const InfoPanel = ({
 
   return (
     <>
-      <div className="w-full xl:w-[280px] xl:min-w-[280px] grid grid-cols-1 sm:grid-cols-2 xl:flex xl:flex-col gap-3 overflow-visible xl:overflow-y-auto">
+      <div className="w-full flex flex-col gap-3 overflow-visible xl:w-[280px] xl:min-w-[280px] xl:overflow-y-auto">
 
         {/* Device Info */}
         <PanelCard title="Device INFO">

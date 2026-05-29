@@ -654,7 +654,7 @@ const handleShowAllImages = () => {
   // ───────────────────────────────────────────────────────────
 
   return (
-    <div className="h-screen flex flex-col bg-gray-50 overflow-hidden">
+    <div className="min-h-screen flex flex-col bg-gray-50">
       {/* Header */}
       <div className="bg-white border-b px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 flex-shrink-0">
         <div className="min-w-0">
@@ -697,7 +697,7 @@ const handleShowAllImages = () => {
       </div>
 
       {/* Map + Info */}
-      <div className="flex-1 min-h-0 flex flex-col xl:flex-row gap-2 sm:gap-3 p-2 sm:p-3 overflow-hidden">
+      <div className="flex-1 flex flex-col xl:flex-row gap-2 sm:gap-3 p-2 sm:p-3">
         <TripMap
           route={selectedTrip.route}
           filters={mapFilters}
@@ -720,7 +720,7 @@ const handleShowAllImages = () => {
       </div>
 
       {/* Image Section */}
-      <div className="border-t bg-white flex-shrink-0">
+      <div className="border-t bg-white">
         {imageLoading ? (
           <div className="flex items-center justify-center py-6 gap-2">
             <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
