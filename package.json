@@ -7,7 +7,16 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "docker:build": "docker compose -f docker-compose.yml build logistics-frontend",
+    "docker:up": "docker compose -f docker-compose.yml up -d logistics-frontend",
+    "docker:up:build": "docker compose -f docker-compose.yml up -d --build logistics-frontend",
+    "docker:down": "docker compose -f docker-compose.yml down",
+    "docker:restart": "docker compose -f docker-compose.yml restart logistics-frontend",
+    "docker:logs": "docker compose -f docker-compose.yml logs -f logistics-frontend",
+    "docker:ps": "docker compose -f docker-compose.yml ps",
+    "docker:shell": "docker compose -f docker-compose.yml exec logistics-frontend sh",
+    "docker:health": "docker compose -f docker-compose.yml exec logistics-frontend wget -qO- http://127.0.0.1:6790/"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.8",
