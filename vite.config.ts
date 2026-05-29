@@ -4,6 +4,12 @@ import path from "path";
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    allowedHosts: ["track.sssypl.net"],
+  },
+  preview: {
+    allowedHosts: ["track.sssypl.net"],
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
