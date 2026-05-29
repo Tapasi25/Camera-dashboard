@@ -10,17 +10,15 @@ export default function RouterApp() {
   return (
     <Routes>
       <Route
-        path="/track"
+        path="/track/:cameraId"
         element={<CameraPage />}
       />
-
-      {/* DEFAULT ROUTE */}
 
       <Route
         path="*"
         element={
           <Navigate
-            to="/track?cameraId=XC200241&vehicleNumber=MP18H5322&tripId=442"
+            to="/track/XC200241?vehicleNumber=MP18H5322&tripId=442"
             replace
           />
         }

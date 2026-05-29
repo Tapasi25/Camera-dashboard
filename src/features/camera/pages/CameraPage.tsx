@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams ,useParams} from "react-router-dom";
 
 import TripMap from "../components/TripMap";
 import InfoPanel from "../components/InfoPanel";
@@ -22,6 +22,7 @@ import type {
 
 import { BASE_URL } from "@/api/api";
 import { getCameraTracking } from "@/api/cameraTracking";
+
 
 // ─────────────────────────────────────────────────────────────
 // /images API
@@ -290,18 +291,17 @@ const withImageCounts = (
 // ─────────────────────────────────────────────────────────────
 
 const CameraPage = () => {
-  const [searchParams] =
-    useSearchParams();
+  const { cameraId = "" } = useParams();
 
-  const cameraId =
-    searchParams.get("cameraId") || "";
+const [searchParams] = useSearchParams();
 
-  const vehicleNumber =
-    searchParams.get("vehicleNumber") ||
-    "";
+const vehicleNumber =
+  searchParams.get("vehicleNumber") || "";
 
-  const tripId =
-    searchParams.get("tripId") || "";
+const tripId =
+  searchParams.get("tripId") || "";
+
+  
 
   const [
     selectedTrip,
