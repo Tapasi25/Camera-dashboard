@@ -30,9 +30,9 @@ import {
   IconPlayerStop,
 } from "@tabler/icons-react";
 
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 // Props
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 
 interface TripMapProps {
   route: MapPoint[];
@@ -43,9 +43,9 @@ interface TripMapProps {
   center: [number, number];
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 // Filter Button
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 
 const MapFilterBtn = ({
   label,
@@ -64,7 +64,7 @@ const MapFilterBtn = ({
     onClick={onClick}
     className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12px] font-semibold border transition-all ${
       active
-        ? `${activeColor} text-white border-transparent`
+        ? `${activeColor} text-white border-transparent shadow-sm`
         : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
     }`}
   >
@@ -73,9 +73,9 @@ const MapFilterBtn = ({
   </button>
 );
 
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 // GPS Logs Panel
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 
 const GPSLogsPanel = ({
   points,
@@ -88,7 +88,7 @@ const GPSLogsPanel = ({
   );
 
   return (
-    <div className="absolute bottom-3 left-3 right-3 sm:right-auto z-[1000] bg-white rounded-xl border border-gray-200 shadow-md overflow-hidden sm:w-[280px]">
+    <div className="absolute bottom-3 left-3 right-3 sm:right-auto z-[1000] bg-white rounded-xl border border-gray-200 shadow-xl overflow-hidden sm:w-[300px] backdrop-blur">
       <div className="px-3 py-2 border-b border-gray-100 flex items-center justify-between">
         <span className="text-[12px] font-bold text-[#161950]">
           GPS Logs
@@ -99,13 +99,13 @@ const GPSLogsPanel = ({
         </span>
       </div>
 
-      <div className="max-h-[180px] overflow-y-auto">
+      <div className="max-h-[220px] overflow-y-auto">
         {visible.map((p, i) => (
           <div
             key={i}
-            className="flex items-center gap-2 px-3 py-1.5 border-b border-gray-50"
+            className="flex items-center gap-2 px-3 py-2 border-b border-gray-50 hover:bg-gray-50 transition-colors"
           >
-            <span className="w-2 h-2 rounded-full bg-purple-500" />
+            <span className="w-2 h-2 rounded-full bg-purple-500 shrink-0" />
 
             <div className="flex-1 min-w-0">
               <p className="text-[10px] font-mono text-gray-700">
@@ -138,7 +138,7 @@ const GPSLogsPanel = ({
         ))}
 
         {points.length === 0 && (
-          <p className="text-[11px] text-gray-400 text-center py-3">
+          <p className="text-[11px] text-gray-400 text-center py-4">
             No GPS data available
           </p>
         )}
@@ -147,9 +147,9 @@ const GPSLogsPanel = ({
   );
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 // Main Component
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 
 const TripMap = ({
   route,
@@ -159,6 +159,8 @@ const TripMap = ({
 }: TripMapProps) => {
   const { isLoaded } =
     useJsApiLoader({
+      id: "google-map-script",
+
       googleMapsApiKey:
         "AIzaSyAwuWNXRRx-F3057Kdt6_JQuMaMjSBo-9g",
     });
@@ -176,9 +178,9 @@ const TripMap = ({
       null
     );
 
-  // ───────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────
   // Filter Toggles
-  // ───────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────
 
   const toggle = (
     key: keyof MapFilters
@@ -217,9 +219,9 @@ const TripMap = ({
     filters.running &&
     filters.stopped;
 
-  // ───────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────
   // VALID ROUTE
-  // ───────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────
 
   const validRoute =
     useMemo(() => {
@@ -247,9 +249,9 @@ const TripMap = ({
       );
     }, [route]);
 
-  // ───────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────
   // PATH
-  // ───────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────
 
   const path = useMemo(
     () =>
@@ -266,9 +268,9 @@ const TripMap = ({
     [validRoute]
   );
 
-  // ───────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────
   // VISIBLE POINTS
-  // ───────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────
 
   const visiblePoints =
     useMemo(() => {
@@ -301,16 +303,37 @@ const TripMap = ({
       filters,
     ]);
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // FIT BOUNDS
-  // ───────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────
+  // SMART UX ZOOM
+  // ───────────────────────────────────────────────────────────
 
   useEffect(() => {
     if (
       !mapRef.current ||
       validRoute.length === 0
-    )
+    ) {
       return;
+    }
+
+    const map = mapRef.current;
+
+    // SINGLE POINT
+    if (
+      validRoute.length === 1
+    ) {
+      map.panTo({
+        lat: Number(
+          validRoute[0].lat
+        ),
+        lng: Number(
+          validRoute[0].lng
+        ),
+      });
+
+      map.setZoom(18);
+
+      return;
+    }
 
     const bounds =
       new window.google.maps.LatLngBounds();
@@ -328,28 +351,52 @@ const TripMap = ({
       }
     );
 
-    mapRef.current.fitBounds(
-      bounds
-    );
+    // SMART FIT
+    map.fitBounds(bounds, {
+      top: 60,
+      right: 60,
+      bottom: 60,
+      left: 60,
+    });
 
+    // SMART ZOOM
     setTimeout(() => {
       const zoom =
-        mapRef.current?.getZoom();
+        map.getZoom();
 
+      // LARGE ROUTE
       if (
+        validRoute.length >
+          200 &&
         zoom &&
-        zoom > 16
+        zoom > 14
       ) {
-        mapRef.current?.setZoom(
-          16
-        );
+        map.setZoom(14);
+      }
+
+      // MEDIUM ROUTE
+      else if (
+        validRoute.length >
+          50 &&
+        zoom &&
+        zoom > 15
+      ) {
+        map.setZoom(15);
+      }
+
+      // SMALL ROUTE
+      else if (
+        zoom &&
+        zoom > 17
+      ) {
+        map.setZoom(17);
       }
     }, 300);
   }, [validRoute]);
 
-  // ───────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────
   // ICONS
-  // ───────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────
 
   const getIcon = (
     point: MapPoint
@@ -371,9 +418,9 @@ const TripMap = ({
     };
   };
 
-  // ───────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────
   // RENDER
-  // ───────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────
 
   return (
     <div className="flex flex-col flex-1 min-w-0 min-h-[420px] xl:min-h-0 bg-white rounded-xl border border-gray-100 overflow-hidden">
@@ -491,37 +538,64 @@ const TripMap = ({
               width: "100%",
               height: "100%",
             }}
+
             center={{
               lat:
                 center[0],
               lng:
                 center[1],
             }}
-            zoom={10}
+
+            zoom={15}
+
             onLoad={(map) => {
               mapRef.current =
                 map;
             }}
+
             mapTypeId={
               filters.satellite
                 ? "satellite"
                 : "roadmap"
             }
+
+            options={{
+              fullscreenControl: false,
+              streetViewControl: false,
+              mapTypeControl: false,
+              clickableIcons: false,
+              gestureHandling: "greedy",
+              disableDefaultUI: false,
+              zoomControl: true,
+
+              styles: [
+                {
+                  featureType:
+                    "poi",
+                  stylers: [
+                    {
+                      visibility:
+                        "off",
+                    },
+                  ],
+                },
+              ],
+            }}
           >
 
-            {/* Polyline */}
+            {/* Route Line */}
 
             <Polyline
               path={path}
               options={{
                 strokeColor:
-                  "#374151",
-                strokeOpacity: 0.7,
-                strokeWeight: 3,
+                  "#111827",
+                strokeOpacity: 0.9,
+                strokeWeight: 4,
               }}
             />
 
-            {/* START */}
+            {/* Start Marker */}
 
             {validRoute.length >
               0 && (
@@ -536,6 +610,7 @@ const TripMap = ({
                       .lng
                   ),
                 }}
+
                 label={{
                   text: "S",
                   color:
@@ -545,11 +620,12 @@ const TripMap = ({
                   fontSize:
                     "11px",
                 }}
+
                 zIndex={10}
               />
             )}
 
-            {/* END */}
+            {/* End Marker */}
 
             {validRoute.length >
               1 && (
@@ -561,6 +637,7 @@ const TripMap = ({
                         1
                     ].lat
                   ),
+
                   lng: Number(
                     validRoute[
                       validRoute.length -
@@ -568,6 +645,7 @@ const TripMap = ({
                     ].lng
                   ),
                 }}
+
                 label={{
                   text: "E",
                   color:
@@ -577,45 +655,32 @@ const TripMap = ({
                   fontSize:
                     "11px",
                 }}
+
                 zIndex={10}
               />
             )}
 
-            {/* SINGLE POINT */}
-
-            {validRoute.length ===
-              1 && (
-              <Marker
-                position={{
-                  lat: Number(
-                    validRoute[0]
-                      .lat
-                  ),
-                  lng: Number(
-                    validRoute[0]
-                      .lng
-                  ),
-                }}
-              />
-            )}
-
-            {/* ROUTE POINTS */}
+            {/* Route Points */}
 
             {visiblePoints.map(
               (p, i) => (
                 <Marker
                   key={`${p.lat}-${p.lng}-${i}`}
+
                   position={{
                     lat: Number(
                       p.lat
                     ),
+
                     lng: Number(
                       p.lng
                     ),
                   }}
+
                   icon={getIcon(
                     p
                   )}
+
                   onClick={() =>
                     setHoveredPoint(
                       p
@@ -625,7 +690,7 @@ const TripMap = ({
               )
             )}
 
-            {/* INFO WINDOW */}
+            {/* Info Window */}
 
             {hoveredPoint && (
               <InfoWindow
@@ -633,10 +698,12 @@ const TripMap = ({
                   lat: Number(
                     hoveredPoint.lat
                   ),
+
                   lng: Number(
                     hoveredPoint.lng
                   ),
                 }}
+
                 onCloseClick={() =>
                   setHoveredPoint(
                     null
@@ -648,7 +715,7 @@ const TripMap = ({
                     fontSize: 12,
                     lineHeight:
                       "1.6",
-                    minWidth: 140,
+                    minWidth: 160,
                   }}
                 >
                   <p
@@ -725,7 +792,7 @@ const TripMap = ({
           </GoogleMap>
         )}
 
-        {/* GPS PANEL */}
+        {/* GPS Logs */}
 
         {filters.gpsLogs && (
           <GPSLogsPanel
