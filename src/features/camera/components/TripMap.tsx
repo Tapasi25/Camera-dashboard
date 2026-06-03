@@ -55,7 +55,7 @@ const MapFilterBtn = ({
 );
 
 const GPSLogsPanel = ({ points }: { points: MapPoint[] }) => {
-  const [limit, setLimit] = useState<number | "all">(50);
+  const [limit, setLimit] = useState<number | "all">(30);
 console.log("limit =", limit);
   const visible =
   limit === "all"
