@@ -9,15 +9,13 @@ import {
 } from "react";
 
 import type { ReactNode } from "react";
-
 import {
   GoogleMap,
   useJsApiLoader,
   Marker,
-  Polyline,
   InfoWindow,
+  DirectionsRenderer,
 } from "@react-google-maps/api";
-
 import type {
   MapPoint,
   MapFilters,
@@ -57,40 +55,105 @@ const MapFilterBtn = ({
 );
 
 const GPSLogsPanel = ({ points }: { points: MapPoint[] }) => {
-  const visible = points.slice(0, 8);
+  const [limit, setLimit] = useState<number | "all">(50);
+console.log("limit =", limit);
+  const visible =
+  limit === "all"
+    ? points
+    : points.slice(0, limit);
+
   return (
-    <div className="absolute bottom-3 left-3 right-3 sm:right-auto z-[1000] bg-white rounded-xl border border-gray-200 shadow-xl overflow-hidden sm:w-[300px] backdrop-blur">
+    <div className="absolute bottom-3 left-3 right-3 sm:right-auto z-[1000] bg-white rounded-xl border border-gray-200 shadow-xl overflow-hidden sm:w-[380px] backdrop-blur">
       <div className="px-3 py-2 border-b border-gray-100 flex items-center justify-between">
-        <span className="text-[12px] font-bold text-[#161950]">GPS Logs</span>
-        <span className="text-[10px] text-gray-400">{points.length} points</span>
+        <span className="text-[12px] font-bold text-[#161950]">
+          GPS Logs
+        </span>
+
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-gray-400">
+            Showing {visible.length} of {points.length}
+          </span>
+
+          <select
+  value={limit}
+  onChange={(e) =>
+    setLimit(
+      e.target.value === "all"
+        ? "all"
+        : Number(e.target.value)
+    )
+  }
+>
+  <option value="50">50</option>
+<option value="100">100</option>
+<option value="200">200</option>
+<option value="300">300</option>
+<option value="400">400</option>
+<option value="500">500</option>
+<option value="all">All</option>
+</select>
+        </div>
       </div>
-      <div className="max-h-[220px] overflow-y-auto">
+
+      <div className="max-h-[300px] overflow-y-auto">
         {visible.map((p, i) => (
-          <div key={i} className="flex items-center gap-2 px-3 py-2 border-b border-gray-50 hover:bg-gray-50 transition-colors">
+          <div
+            key={i}
+            className="flex items-center gap-2 px-3 py-2 border-b border-gray-50 hover:bg-gray-50 transition-colors"
+          >
             <span className="w-2 h-2 rounded-full bg-purple-500 shrink-0" />
+
             <div className="flex-1 min-w-0">
               <p className="text-[10px] font-mono text-gray-700">
                 {p.lat.toFixed(4)}, {p.lng.toFixed(4)}
               </p>
+
               <p className="text-[9px] text-gray-400">
                 {p.timestamp
                   ? new Date(p.timestamp).toLocaleString("en-IN", {
-                      day: "2-digit", month: "short",
-                      hour: "2-digit", minute: "2-digit", hour12: true,
+                      day: "2-digit",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      hour12: true,
                     })
                   : ""}
+
                 {p.speed > 0 && ` · ${p.speed} km/h`}
               </p>
             </div>
           </div>
         ))}
+
         {points.length === 0 && (
-          <p className="text-[11px] text-gray-400 text-center py-4">No GPS data available</p>
+          <p className="text-[11px] text-gray-400 text-center py-4">
+            No GPS data available
+          </p>
         )}
       </div>
     </div>
   );
 };
+  
+
+// ─────────────────────────────────────────────────────────────
+// Chunk GPS points into batches of max 25
+// (1 origin + up to 23 waypoints + 1 destination)
+// Each chunk overlaps by 1 point so the route is continuous.
+// ─────────────────────────────────────────────────────────────
+const CHUNK_SIZE = 25; // Google Directions API hard limit
+
+function chunkRoute(points: MapPoint[]): MapPoint[][] {
+  const chunks: MapPoint[][] = [];
+  let i = 0;
+  while (i < points.length - 1) {
+    const chunk = points.slice(i, i + CHUNK_SIZE);
+    chunks.push(chunk);
+    // Overlap by 1 so next chunk starts at this chunk's last point
+    i += CHUNK_SIZE - 1;
+  }
+  return chunks;
+}
 
 // ─────────────────────────────────────────────────────────────
 // Main Component
@@ -99,16 +162,20 @@ const GPSLogsPanel = ({ points }: { points: MapPoint[] }) => {
 const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
   const { isLoaded } = useJsApiLoader({
     id: "google-map-script",
-    googleMapsApiKey: "AIzaSyAwuWNXRRx-F3057Kdt6_JQuMaMjSBo-9g",
+    googleMapsApiKey: "AIzaSyAXZhZgSpExVFqVfAhC8SndsRCJPZAta_0",
+    libraries: ["places"],
   });
 
   const mapRef     = useRef<google.maps.Map | null>(null);
   const mapAreaRef = useRef<HTMLDivElement>(null);
 
-  const [hoveredPoint,  setHoveredPoint]  = useState<MapPoint | null>(null);
-  const [mapAreaHeight, setMapAreaHeight] = useState(300);
+  const [hoveredPoint,   setHoveredPoint]   = useState<MapPoint | null>(null);
+  const [mapAreaHeight,  setMapAreaHeight]  = useState(300);
+  // One DirectionsResult per chunk — stitched together visually
+  const [directionsResults, setDirectionsResults] = useState<google.maps.DirectionsResult[]>([]);
+  const [routeLoading, setRouteLoading] = useState(false);
 
-  // Measure actual rendered height so GoogleMap always gets a real px value
+  // Measure actual rendered height
   useEffect(() => {
     const el = mapAreaRef.current;
     if (!el) return;
@@ -134,17 +201,23 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
   // ── route data ───────────────────────────────────────────
 
   const validRoute = useMemo(() => {
-    return route.filter((p) => {
-      const lat = Number(p.lat);
-      const lng = Number(p.lng);
-      return !Number.isNaN(lat) && !Number.isNaN(lng) && Math.abs(lat) > 0.001 && Math.abs(lng) > 0.001;
-    });
+    return route
+      .filter((p) => {
+        const lat = Number(p.lat);
+        const lng = Number(p.lng);
+        return (
+          !Number.isNaN(lat) &&
+          !Number.isNaN(lng) &&
+          Math.abs(lat) > 0.001 &&
+          Math.abs(lng) > 0.001
+        );
+      })
+      .sort(
+        (a, b) =>
+          new Date(a.timestamp).getTime() -
+          new Date(b.timestamp).getTime()
+      );
   }, [route]);
-
-  const path = useMemo(
-    () => validRoute.map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) })),
-    [validRoute]
-  );
 
   const visiblePoints = useMemo(() => {
     return validRoute.filter((p) => {
@@ -155,10 +228,54 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
     });
   }, [validRoute, filters]);
 
+  // ── Road-snapped route via DirectionsService ─────────────
+  // Fired whenever isLoaded or validRoute changes.
+  // Chunks points into batches of 25, fires parallel requests,
+  // then stores all results for rendering.
+  useEffect(() => {
+    if (!isLoaded || validRoute.length < 2) {
+      setDirectionsResults([]);
+      return;
+    }
+
+    const service = new window.google.maps.DirectionsService();
+    const chunks  = chunkRoute(validRoute);
+
+    setRouteLoading(true);
+    const results: google.maps.DirectionsResult[] = new Array(chunks.length);
+    let completed = 0;
+
+    chunks.forEach((chunk, idx) => {
+      const origin      = { lat: Number(chunk[0].lat),                    lng: Number(chunk[0].lng) };
+      const destination = { lat: Number(chunk[chunk.length - 1].lat),     lng: Number(chunk[chunk.length - 1].lng) };
+      const waypoints   = chunk.slice(1, -1).map((p) => ({
+        location: new window.google.maps.LatLng(Number(p.lat), Number(p.lng)),
+        stopover: false, // false = through-point, keeps the road snapped but doesn't add a stop icon
+      }));
+
+      service.route(
+        {
+          origin,
+          destination,
+          waypoints,
+          travelMode:         window.google.maps.TravelMode.DRIVING,
+          optimizeWaypoints:  false, // MUST be false — we never reorder GPS history
+        },
+        (result, status) => {
+          if (status === window.google.maps.DirectionsStatus.OK && result) {
+            results[idx] = result;
+          }
+          completed++;
+          if (completed === chunks.length) {
+            setDirectionsResults(results.filter(Boolean));
+            setRouteLoading(false);
+          }
+        }
+      );
+    });
+  }, [isLoaded, validRoute]);
+
   // ── fitBounds ────────────────────────────────────────────
-  // Extracted as a stable callback so it can be called from
-  // both onLoad (map just mounted) and the validRoute effect
-  // (route data arrived after map was already mounted).
 
   const fitRoute = useCallback((map: google.maps.Map) => {
     if (validRoute.length === 0) return;
@@ -173,28 +290,21 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
     validRoute.forEach((p) =>
       bounds.extend({ lat: Number(p.lat), lng: Number(p.lng) })
     );
-
-    // Generous padding so start/end markers are never clipped by edges
     map.fitBounds(bounds, { top: 60, right: 60, bottom: 60, left: 60 });
 
-    // Clamp after fitBounds settles — geography drives the zoom,
-    // we only prevent extreme values
     setTimeout(() => {
       const zoom = map.getZoom();
       if (zoom === undefined) return;
-      if      (zoom > 16) map.setZoom(16);  // too close (e.g. 2 nearby stops)
-      else if (zoom < 10) map.setZoom(10);  // too far   (e.g. sparse interstate)
+      if      (zoom > 16) map.setZoom(16);
+      else if (zoom < 10) map.setZoom(10);
     }, 500);
   }, [validRoute]);
 
-  // Called when map first mounts — most reliable moment to fit
   const handleMapLoad = useCallback((map: google.maps.Map) => {
     mapRef.current = map;
-    // Small delay lets the container finish painting at its real size
     setTimeout(() => fitRoute(map), 100);
   }, [fitRoute]);
 
-  // Also re-fit whenever route data changes (async load after map mount)
   useEffect(() => {
     if (mapRef.current) fitRoute(mapRef.current);
   }, [fitRoute]);
@@ -215,7 +325,6 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
   return (
     <div className="flex flex-col flex-1 min-w-0 w-full rounded-xl border border-gray-100 bg-white overflow-hidden
                 h-[500px] xl:h-auto">
-                      
 
       {/* Toolbar */}
       <div className="flex-shrink-0 px-3 sm:px-4 py-2.5 border-b flex items-center gap-2 overflow-x-auto bg-white">
@@ -242,6 +351,15 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
           </div>
         )}
 
+        {/* Route loading overlay */}
+        {isLoaded && routeLoading && validRoute.length > 0 && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1001] bg-white/90 backdrop-blur
+                          px-3 py-1.5 rounded-full shadow text-[11px] text-gray-500 flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
+            Loading road route…
+          </div>
+        )}
+
         {isLoaded && validRoute.length > 0 && (
           <GoogleMap
             mapContainerStyle={{ width: "100%", height: `${mapAreaHeight}px` }}
@@ -250,6 +368,7 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
             onLoad={handleMapLoad}
             mapTypeId={filters.satellite ? "satellite" : "roadmap"}
             options={{
+              mapId: "c3b69cd7a411583f7c15cdd8",
               fullscreenControl: false,
               streetViewControl: false,
               mapTypeControl: false,
@@ -260,11 +379,24 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
               styles: [{ featureType: "poi", stylers: [{ visibility: "off" }] }],
             }}
           >
-            <Polyline
-              path={path}
-              options={{ strokeColor: "#111827", strokeOpacity: 0.9, strokeWeight: 4 }}
-            />
+            {/* ── Road-snapped route (one renderer per chunk) ─────── */}
+            {directionsResults.map((dir, i) => (
+              <DirectionsRenderer
+                key={i}
+                directions={dir}
+                options={{
+                  suppressMarkers: true,          // use our own S / E markers
+                  preserveViewport: true,          // don't auto-zoom per chunk
+                  polylineOptions: {
+                    strokeColor:   "#2563EB",      // solid blue like Uber/Maps
+                    strokeWeight:  5,
+                    strokeOpacity: 0.9,
+                  },
+                }}
+              />
+            ))}
 
+            {/* Start marker */}
             {validRoute.length > 0 && (
               <Marker
                 position={{ lat: Number(validRoute[0].lat), lng: Number(validRoute[0].lng) }}
@@ -273,6 +405,7 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
               />
             )}
 
+            {/* End marker */}
             {validRoute.length > 1 && (
               <Marker
                 position={{
@@ -284,6 +417,7 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
               />
             )}
 
+            {/* Filtered status / GPS markers */}
             {visiblePoints.map((p, i) => (
               <Marker
                 key={`${p.lat}-${p.lng}-${i}`}
@@ -293,6 +427,7 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
               />
             ))}
 
+            {/* Info popup on marker click */}
             {hoveredPoint && (
               <InfoWindow
                 position={{ lat: Number(hoveredPoint.lat), lng: Number(hoveredPoint.lng) }}

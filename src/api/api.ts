@@ -1,7 +1,7 @@
 // src/api/api.ts
 
 // ─── Base URL  Backend server url─────────────────────────────────────────────
-// export const BASE_URL = "http://172.105.61.24:6789"; 
+ //export const BASE_URL = "http://172.105.61.24:6789"; 
 export const BASE_URL = "https://server.sssypl.net"; 
 
 
