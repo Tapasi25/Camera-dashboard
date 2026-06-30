@@ -54,8 +54,18 @@ const MapFilterBtn = ({
   </button>
 );
 
-const GPSLogsPanel = ({ points }: { points: MapPoint[] }) => {
-  const [limit, setLimit] = useState<number | "all">(30);
+const GPSLogsPanel = ({
+  points,
+  limit,
+  setLimit,
+}: {
+  points: MapPoint[];
+  limit: number | "all";
+  setLimit: React.Dispatch<
+    React.SetStateAction<number | "all">
+  >;
+}) => {
+
 console.log("limit =", limit);
   const visible =
   limit === "all"
@@ -171,6 +181,8 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
 
   const [hoveredPoint,   setHoveredPoint]   = useState<MapPoint | null>(null);
   const [mapAreaHeight,  setMapAreaHeight]  = useState(300);
+  const [gpsLimit, setGpsLimit] =
+  useState<number | "all">(100);
   // One DirectionsResult per chunk — stitched together visually
   const [directionsResults, setDirectionsResults] = useState<google.maps.DirectionsResult[]>([]);
   const [routeLoading, setRouteLoading] = useState(false);
@@ -227,13 +239,18 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
       return false;
     });
   }, [validRoute, filters]);
+  const paginatedPoints = useMemo(() => {
+  return gpsLimit === "all"
+    ? visiblePoints
+    : visiblePoints.slice(0, gpsLimit);
+}, [visiblePoints, gpsLimit]);
 
   // ── Road-snapped route via DirectionsService ─────────────
   // Fired whenever isLoaded or validRoute changes.
   // Chunks points into batches of 25, fires parallel requests,
   // then stores all results for rendering.
   useEffect(() => {
-    if (!isLoaded || validRoute.length < 2) {
+   if (!isLoaded || paginatedPoints.length < 2) {
       setDirectionsResults([]);
       return;
     }
@@ -418,7 +435,7 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
             )}
 
             {/* Filtered status / GPS markers */}
-            {visiblePoints.map((p, i) => (
+            {paginatedPoints.map((p, i) => (
               <Marker
                 key={`${p.lat}-${p.lng}-${i}`}
                 position={{ lat: Number(p.lat), lng: Number(p.lng) }}
@@ -457,7 +474,13 @@ const TripMap = ({ route, filters, onFiltersChange, center }: TripMapProps) => {
           </GoogleMap>
         )}
 
-        {filters.gpsLogs && <GPSLogsPanel points={visiblePoints} />}
+        {filters.gpsLogs && (
+  <GPSLogsPanel
+    points={visiblePoints}
+    limit={gpsLimit}
+    setLimit={setGpsLimit}
+  />
+)}
       </div>
     </div>
   );
